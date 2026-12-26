@@ -231,7 +231,7 @@ main {
 #selection,
 #loading,
 #flight-info span {
-  font: normal clamp(12px, 1.03vw, 18px)/1.2 Raj;
+  font: normal clamp(12px, 1.03vw, 18px) / 1.2 Raj;
   letter-spacing: 0.25em;
   text-transform: uppercase;
   display: flex;
@@ -1350,4 +1350,148 @@ body[data-mode='explore'] header .square {
 }
 #content:has(#regionMap) .row {
   margin-top: 15px;
+}
+
+/* Field guide and touch controls */
+.places.menu {
+  height: var(--size);
+  padding: 0 15px;
+  border-color: #ffffff42;
+}
+#places h3 {
+  font: 15px Raj;
+  color: #ffad63;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  margin: 19px 0 8px;
+}
+.destinations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.destination {
+  border: 1px solid #a2c1df33;
+  border-radius: 6px;
+  text-align: left;
+  padding: 12px;
+  text-transform: none;
+  white-space: normal;
+  justify-content: space-between;
+  font: 14px Space;
+  letter-spacing: 0;
+  gap: 4px;
+  background: #9ec7e50e;
+}
+.destination small {
+  display: block;
+  color: #b0bece;
+  font: 13px Raj;
+  margin-top: 4px;
+}
+.destination .icon {
+  width: 15px;
+  color: #ffaa60;
+}
+.destination:hover,
+#trips button:hover {
+  background: #596b8352;
+}
+#trips {
+  position: absolute;
+  left: var(--gutter);
+  bottom: calc(var(--edge) + 138px);
+  display: flex;
+  gap: 4px;
+  background: #07121eed;
+  border: 1px solid #bdd8ee38;
+  padding: 4px;
+  border-radius: 8px;
+  backdrop-filter: blur(10px);
+}
+#trips button {
+  padding: 0 13px;
+  height: 34px;
+  font-size: 14px;
+  border-radius: 4px;
+}
+#trips button[aria-pressed='true'],
+#trips button[data-action='free'] {
+  background: #c65012;
+}
+@media (pointer: coarse), (max-width: 759px), (max-height: 529px) {
+  #trips {
+    bottom: auto;
+    top: calc(var(--edge) + var(--size) + 116px);
+  }
+  #trips button {
+    font-size: 13px;
+    height: 31px;
+    padding: 0 8px;
+  }
+}
+@media (max-width: 580px) {
+  .terrainActions button svg:not([data-action='map'] svg) {
+    display: none;
+  }
+  .terrainActions button {
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    padding: 0 7px;
+  }
+  .destination {
+    padding: 10px;
+    font-size: 13px;
+  }
+  .destination .icon {
+    display: none;
+  }
+  .places.menu {
+    padding: 0 10px;
+    font-size: 14px;
+  }
+}
+@media (max-height: 529px) and (orientation: landscape) {
+  #trips {
+    top: 60px;
+    left: auto;
+    right: var(--gutter);
+  }
+  #location strong {
+    max-width: 28vw;
+  }
+}
+#regionMap {
+  touch-action: none;
+  cursor: crosshair;
+}
+.mapTools {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 6px;
+}
+.mapTools button {
+  height: 34px;
+  padding: 0 15px;
+  border: 1px solid var(--stroke);
+  border-radius: 5px;
+  font-size: 15px;
+}
+.mapTools button:hover {
+  background: #ffffff17;
+}
+#placeSearch {
+  width: 100%;
+  padding: 12px 14px;
+  background: #07111f;
+  color: white;
+  border: 1px solid var(--stroke);
+  border-radius: 6px;
+  font: 15px Space;
+  user-select: text;
+  touch-action: auto;
+}
+#placeSearch:focus {
+  outline: 1px solid #ff9555;
 }

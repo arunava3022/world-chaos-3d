@@ -1,3 +1,4 @@
+import { places } from './places.js';
 import { Geography, loadGeology, ll, title } from './geography.js';
 import { Wilderness } from './wilderness.js';
 import { openMap } from './atlas.js';
@@ -54,6 +55,51 @@ async function init() {
     siteIndex = 0,
     sites = [];
   const marker = $('#siteMarker');
+  let lastTrip = '';
+  function refreshTrip() {
+    const { ride, focus, preserve, route, vent } = world;
+    const key = [
+      focus,
+      ride?.paused,
+      ride?.s >= 30,
+      route?.x,
+      route?.z,
+      vent?.name,
+      preserve?.x,
+      preserve?.z,
+    ].join('/');
+    if (lastTrip === key) return;
+    lastTrip = key;
+    btn('road').hidden = !route || !!ride;
+    btn('wild').hidden = !preserve;
+    btn('lava').hidden = !vent;
+    btn('pauseRide').hidden = !ride;
+    btn('pauseRide').textContent = ride?.s >= 30 ? 'Replay' : ride?.paused ? 'Resume' : 'Pause';
+    btn('free').hidden = !focus;
+    for (const name of ['wild', 'lava']) btn(name).setAttribute('aria-pressed', name === focus);
+    $('#trips').hidden = !(route || vent || preserve);
+    const { site } = world;
+    let tag = site.type === 'Collision' ? 'Collision zone' : site.type;
+    let text = site.ids.map((i) => geography.originName(site, i)).join(' × ') || title(site);
+    if (focus === 'wild' && preserve) {
+      tag = preserve.marine
+        ? 'Open sea'
+        : preserve.joined
+          ? 'Wildlife crossing'
+          : preserve.residents[0][1] === 'Ice'
+            ? 'Polar coast'
+            : preserve.residents[0][1] + ' grove';
+      text = preserve.residents.map(([name]) => name).join(' × ');
+    } else if (ride) {
+      tag = ride.road.tunnel ? 'Mountain tunnel' : 'Scenic road';
+      text = ride.s >= 30 ? 'End of route' : ride.paused ? 'Drive paused' : 'Auto drive';
+    } else if (focus === 'lava' && vent) {
+      tag = 'Active crater';
+      text = vent.name;
+    } else if (preserve?.joined) tag = 'Land bridge · mixed wildlife';
+    $('#location small').textContent = tag;
+    $('#location strong').textContent = text;
+  }
   function syncLanding() {
     $('#location').hidden = !ground;
     btn('map').disabled = !ground;
@@ -65,11 +111,9 @@ async function init() {
     label(btn('orbit'), ground ? 'View from orbit' : 'Dive at crosshair');
     label(btn('in'), view.flying ? 'Descend' : 'Zoom in');
     label(btn('out'), view.flying ? 'Ascend' : 'Zoom out');
-    if (ground) {
-      const names = world.site.ids.map((i) => geography.originName(world.site, i)).join(' × ');
-      $('#location small').textContent = world.site.type === 'Collision' ? 'Collision zone' : world.site.type;
-      $('#location strong').textContent = names || title(world.site);
-    }
+    lastTrip = '';
+    if (ground) refreshTrip();
+    else $('#trips').hidden = true;
   }
   function updateSite() {
     const site = geography.pin || geography.sites.find((s) => s.ids.includes(selected)) || geography.sites[0];
@@ -87,7 +131,7 @@ async function init() {
     marker.hidden = false;
     marker.style.left = ((v.x + 1) * innerWidth) / 2 + 'px';
     marker.style.top = ((1 - v.y) * innerHeight) / 2 + 'px';
-    const tag = site.type === 'Collision' ? 'Collision' : site.type;
+    const tag = site.vent ? 'Volcanic ridge' : site.overlap > 60 ? 'Land bridge' : site.type;
     if (marker.lastElementChild.textContent !== tag) marker.lastElementChild.textContent = tag;
   }
   function aimAt(p) {
@@ -313,6 +357,24 @@ async function init() {
     reflect();
   }
   const actions = {
+    places: () =>
+      places(geography, (site, focus) => {
+        mode('explore');
+        sites = [site, ...geography.destinations(selected)];
+        siteIndex = 0;
+        groundStart();
+        if (focus) world.visit(focus);
+        $('#dive').style.opacity = 0;
+      }),
+    road: () => world.visit('road'),
+    wild: () => world.visit('wild'),
+    lava: () => world.visit('lava'),
+    free: () => world.free(),
+    pauseRide: () => {
+      if (!world.ride) return;
+      if (world.ride.s >= 30) world.visit('road');
+      else world.ride.paused = !world.ride.paused;
+    },
     demo,
     pin,
     orbit,
@@ -553,6 +615,7 @@ async function init() {
       if (descending && view.flight >= 0.93) groundStart();
       if (ground) {
         world.fly(Math.min(0.22, dt), view, settings);
+        refreshTrip();
         world.render();
         $('#dive').style.opacity = 1 - T.MathUtils.smoothstep(world.timer, 0, 0.72);
         km.textContent = world.pose.y.toFixed(2);

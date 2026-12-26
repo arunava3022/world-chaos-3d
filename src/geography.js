@@ -5,11 +5,11 @@ import countries from './countries.json' with { type: 'json' };
 import weights from './weights.json' with { type: 'json' };
 
 export const landmarks = [
-  ['Giza pyramids',1,31.1342,29.9792],
-  ['Eiffel Tower',2,2.2945,48.8584],
-  ['Christ the Redeemer',4,-43.2105,-22.9519],
-  ['Taj Mahal',0,78.0421,27.1751],
-  ['Empire State Building',3,-73.9857,40.7484],
+  ['Giza pyramids', 1, 31.1342, 29.9792],
+  ['Eiffel Tower', 2, 2.2945, 48.8584],
+  ['Christ the Redeemer', 4, -43.2105, -22.9519],
+  ['Taj Mahal', 0, 78.0421, 27.1751],
+  ['Empire State Building', 3, -73.9857, 40.7484],
 ];
 export const EARTH = 6371;
 const W = 4096,
@@ -139,6 +139,25 @@ export class Geography {
     }
     this.pin = null;
     this.sites = this.changed.length ? this.contacts() : [];
+    // Pick the eruptive point once in Earth coordinates, shared by every
+    // landing frame, so approaching from another direction preserves it.
+    for (const site of this.sites) {
+      if (site.type !== 'Collision') continue;
+      site.overlap = this.sample(site.point, {}).overlap;
+      if (site.overlap < 90) continue;
+      const frame = frameAt(site.point);
+      let best = 0;
+      for (let i = 0; i < 24; i++) {
+        const angle = (i * Math.PI) / 12;
+        const point = frame.point(32 * Math.cos(angle), 32 * Math.sin(angle));
+        const d = this.sample(point, {});
+        const score = Math.min(130, d.overlap) - d.seam;
+        if (score > best) {
+          best = score;
+          site.vent = point;
+        }
+      }
+    }
     this.planet.syncFaults?.(this.sites, this.transformed, this.distance);
   }
   // Original map coordinates under a point on the modified planet.
@@ -342,9 +361,9 @@ export class Geography {
       const point = ll(...coast[i]).applyQuaternion(this.planet.meshes[i].quaternion);
       sites.push({ point, ids: [i], type: 'Wilderness' });
     }
-    for(const [type,i,lon,lat] of landmarks){
-      const point=ll(lon,lat).applyQuaternion(this.planet.meshes[i].quaternion);
-      sites.push({point, ids:[i], type});
+    for (const [type, i, lon, lat] of landmarks) {
+      const point = ll(lon, lat).applyQuaternion(this.planet.meshes[i].quaternion);
+      sites.push({ point, ids: [i], type });
     }
     return sites;
   }

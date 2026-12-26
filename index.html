@@ -28,6 +28,7 @@
     </div>
     <div class="explore row terrainActions">
       <button class="secondary" data-action="edit" data-icon="back">Editor</button>
+      <button class="secondary places" data-action="places">Places</button>
       <button class="secondary" data-action="map" data-icon="map" title="Terrain map and Google Maps"><span>Map</span></button>
       <button class="secondary" data-action="orbit" data-icon="globe" title="View from orbit"><span>Orbit</span></button>
     </div>
@@ -39,6 +40,7 @@
         <button data-action="save" data-icon="save" class="secondary" title="Save world"><span>Save world</span></button>
         <button data-action="enter" data-icon="play" class="primary" title="Enter world"><span>Enter world</span></button>
       </div>
+      <button class="secondary menu places" data-action="places" data-icon="pin">Places</button>
       <button data-action="sound" data-icon="sound" class="square menu" title="Mute sound"></button>
       <button data-action="fullscreen" data-icon="full" class="square desktop" title="Fullscreen"></button>
       <button data-action="settings" data-icon="settings" class="square" title="Settings"></button>
@@ -99,6 +101,13 @@
   </section>
   <div id="siteMarker" class="edit" hidden><span></span><b></b></div>
   <div class="explore" id="location" hidden><div><small></small><strong></strong></div><button data-action="next" data-icon="next" title="Next landing site"></button></div>
+  <div class="explore" id="trips" hidden>
+    <button data-action="road">Drive</button>
+    <button data-action="wild">Wildlife</button>
+    <button data-action="lava">Volcano</button>
+    <button data-action="pauseRide">Pause</button>
+    <button data-action="free">Fly</button>
+  </div>
   <div class="edit" id="selection" aria-live="polite"></div>
   <div class="explore" id="crosshair"></div>
   <div class="explore" id="flight-info"><span>Altitude</span> <b id="km">637</b> KM</div>

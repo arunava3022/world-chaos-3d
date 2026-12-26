@@ -2,6 +2,7 @@ export const common = /*glsl*/ `
 uniform sampler2D detail,stoneMap;
 uniform vec3 sun;
 uniform float time,clouds,reflection;
+uniform vec4 glade;
 const vec3 hazeColor=vec3(.766,.844,.925);
 float grain(vec2 p){return texture2D(detail,p).g;}
 vec3 sky(vec3 dir){
@@ -47,13 +48,15 @@ void main(){gl_FragColor=vec4(sky(normalize(ray)),1.);}
 `;
 export const landVS = /*glsl*/ `
 attribute vec4 biome;
-attribute float discharge;
+attribute float heat;
+attribute vec3 bore;
 varying vec3 pos,nor;
 varying vec4 nature;
-varying float runoff;
+varying float volcanic;
+varying vec3 passage;
 void main(){
  pos=position;
- runoff=discharge;nature=biome;nor=normal;
+ passage=bore;volcanic=heat;nature=biome;nor=normal;
  gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
 }`;
 export const landFS =
@@ -61,9 +64,15 @@ export const landFS =
   /*glsl*/ `
 varying vec3 pos,nor;
 varying vec4 nature;
-varying float runoff;
+varying float volcanic;
+varying vec3 passage;
+uniform sampler2D riverMask;
+uniform vec2 origin;
+uniform float span;
 void main(){
   if(pos.y<0.)discard;
+  if(passage.z>.1 && abs(passage.x)<7.1 && abs(passage.y)<.528 &&
+     pos.y<passage.z+.31+sqrt(max(0.,.28-passage.y*passage.y))) discard;
   vec3 n=normalize(nor);
   vec2 uv=(pos.xz+vec2(.34,.54)*pos.y);
   vec3 p=texture2D(detail,uv*.027).rgb;
@@ -95,13 +104,34 @@ void main(){
   col=mix(col,vec3(.82,.728,.53)+variation*.28,(1.-smoothstep(.035,.33,pos.y+variation*.19))*smoothstep(.62,.94,slope)*(1.-freeze));
   col=mix(col,vec3(.836,.892,.947)+channel*.60+variation*.084,snow);
   float light=max(0.,dot(normalize(n+vec3(channel,.0,-channel*.5)),sun));
-  float stream=smoothstep(.13,.35,runoff);
-  vec3 waterTint=mix(vec3(.026,.25,.29),vec3(.66,.84,.91),smoothstep(.55,.91,freeze));
-  col=mix(col,waterTint+vec3(.055*sin(pos.x*12.+pos.z*9.+time*2.)),stream);
+  float stream=smoothstep(.08,.68,texture2D(riverMask,(pos.xz-origin)/span).r);
+  float clearing=(1.-smoothstep(5.,23.,length(pos.xz-glade.xy)))*step(.5,glade.z);
+  if(clearing>.0){
+    float textureGrass=texture2D(detail,uv*14.).g;
+    float patchiness=channel*.24+.18*variation+.16*(textureGrass-.5);
+    vec3 turf=mix(vec3(.19,.315,.086),vec3(.66,.516,.204),step(1.5,glade.z));
+    if(glade.w>.5) turf=mix(vec3(.174,.335,.086),vec3(.648,.514,.22),smoothstep(.31,.68,q.r));
+    if(glade.z>2.5) turf=vec3(.825,.89,.98);
+    col=mix(col,turf+patchiness,clearing*smoothstep(.55,.92,n.y));
+  }
+  vec3 waterTint=mix(vec3(.026,.25,.29),vec3(.66,.84,.91),max(smoothstep(.55,.91,freeze),snow*.82*(1.-clearing)));
+  col=mix(col,waterTint+vec3(.06*(texture2D(detail,uv*.8+time*vec2(.012,.007)).g-.5)),stream);
+  // Rough basalt, cooling crust and incandescent channels radiating from the rim.
+  float ash=smoothstep(.06,.58,volcanic);
+  col=mix(col,vec3(.111,.098,.087)+.16*channel+.075*rockA.rgb,ash);
   float direct=light*nature.b;
   vec3 ambient=vec3(.415,.542,.69)*(.81+.27*n.y);
   col*=(ambient+direct*vec3(.975,.829,.641))*(.09+.91*nature.a);
   col+=vec3(.013,.021,.034)*(1.-direct);
+  if(volcanic>.08){
+    float pulse=pow(.5+.5*sin(time*.69),4.);
+    float cracks=abs(q.g*.52+p.r*.48+channel*.085-.49);
+    float melt=1.-smoothstep(.013,.049,cracks);
+    melt*=smoothstep(.20,.75,volcanic+.18*pulse);
+    melt=max(melt,smoothstep(.812,.883,volcanic));
+    float flow=sin(76.*volcanic+time*3.+rockB.r*5.);
+    col=mix(col,vec3(1.,.22+.17*flow+.26*pulse,.015),melt);
+  }
   gl_FragColor=vec4(mist(col,pos),1.);
 }`;
 export const waterVS = /*glsl*/ `

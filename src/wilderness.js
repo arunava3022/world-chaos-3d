@@ -1,3 +1,7 @@
+import { channels } from './rivers.js';
+import { clearGround, wildlife } from './ecology.js';
+import { local, grade, habitat, passage } from './terrain-features.js';
+import { dispose, roads, eruptions, drivePose } from './scenery.js';
 import { monuments } from './monuments.js';
 import * as T from 'three';
 import { Region, noise } from './region.js';
@@ -33,9 +37,10 @@ export class Wilderness {
     this.geo = geo;
     this.renderer = renderer;
     this.scene = new T.Scene();
-    const sun = new T.DirectionalLight(0xffebcc,2);
-    sun.position.set(-1,.49,-.63);
-    this.scene.add(sun,new T.HemisphereLight(0xeaf6ff,0x968476,1.6));
+    this.scene.fog = new T.FogExp2(0xc7d7e6, 0.012);
+    const sun = new T.DirectionalLight(0xffebcc, 2);
+    sun.position.set(-1, 0.49, -0.63);
+    this.scene.add(sun, new T.HemisphereLight(0xeaf6ff, 0x968476, 1.6));
     this.cam = new T.PerspectiveCamera(64, 1, 0.038, 480);
     this.reflected = new T.PerspectiveCamera();
     this.rt = new T.WebGLRenderTarget(640, 384, { depthBuffer: true });
@@ -46,6 +51,8 @@ export class Wilderness {
     stone.generateMipmaps = true;
     stone.needsUpdate = true;
     this.u = {
+      riverMask: uniform(null),
+      glade: uniform(new T.Vector4()),
       stoneMap: uniform(stone),
       sun: uniform(new T.Vector3(-1, 0.49, -0.63).normalize()),
       time: uniform(0),
@@ -75,12 +82,16 @@ export class Wilderness {
     this.water = new T.Mesh(new T.BufferGeometry(), mat('water'));
     this.water.renderOrder = 1;
     this.trees = new T.InstancedMesh(conifer(), mat('tree'), 12500);
+    // Reserve the color attribute even when a cold or barren patch has no trees.
+    this.trees.setColorAt(0, new T.Color(0xffffff));
     this.trees.frustumCulled = false;
     this.trees.renderOrder = 2;
     this.scene.add(this.land, this.water, this.trees, sky);
     this.timer = 0;
   }
   begin(site, quality) {
+    this.ride = null;
+    this.focus = null;
     this.site = site;
     this.quality = quality;
     this.setRegion(new Region(this.geo, site, quality));
@@ -91,7 +102,29 @@ export class Wilderness {
   }
   setRegion(r) {
     this.region = r;
-    this.monuments = monuments(this.scene,r,this.monuments);
+    dispose(this.details);
+    this.details = new T.Group();
+    this.scene.add(this.details);
+    roads(r, this.details);
+    this.ash = eruptions(r, this.details);
+    this.fauna = wildlife(r, this.details);
+    this.route = r.roads[0];
+    this.preserve = r.sanctuaries.find((a) => a.near);
+    const grove = this.preserve;
+    const name = grove?.residents[0][1];
+    this.u.glade.value.set(
+      grove?.x || 0,
+      grove?.z || 0,
+      !grove ? 0 : name === 'Ice' ? 3 : ['Acacia', 'Eucalyptus', 'Date palm'].includes(name) ? 2 : 1,
+      grove?.joined ? 1 : 0,
+    );
+    this.vent = r.vents
+      .slice()
+      .sort(
+        (a, b) => Math.hypot(a.x - r.x - 210, a.z - r.z - 210) - Math.hypot(b.x - r.x - 210, b.z - r.z - 210),
+      )[0];
+    this.ride = null;
+    this.monuments = monuments(this.scene, r, this.monuments);
     this.u.origin.value.set(r.x, r.z);
     const { n, x, z, size, heights: h } = r;
     const geo = new T.PlaneGeometry(size, size, n - 1, n - 1);
@@ -108,7 +141,12 @@ export class Wilderness {
       biome[k * 4 + 3] = r.ao[k];
       depth[k] = clamp((-h[k] / 12) * 255, 0, 255);
     }
-    geo.setAttribute('discharge', new T.BufferAttribute(r.river,1));
+    geo.setAttribute('heat', new T.BufferAttribute(r.heat, 1));
+    geo.setAttribute('bore', new T.BufferAttribute(r.bore, 3));
+    this.u.riverMask.value?.dispose();
+    const riverTexture = new T.CanvasTexture(channels(r));
+    riverTexture.flipY = false;
+    this.u.riverMask.value = riverTexture;
     geo.setAttribute('biome', new T.BufferAttribute(biome, 4));
     geo.computeVertexNormals();
     this.land.geometry.dispose();
@@ -133,6 +171,10 @@ export class Wilderness {
       oz = Math.round(z / 8) * 8;
     this.lastPatch = [ox, oz];
     const side = this.quality === 'high' ? 34 : this.quality === 'low' ? 19 : 25;
+    const biome = habitat(this.region, ox, oz);
+    const dry = biome.residents.some(([, tree]) =>
+      ['Acacia', 'Eucalyptus', 'Ice', 'Date palm'].includes(tree),
+    );
     let count = 0;
     forestLoop: for (let j = -side * 4; j < side * 4; j++)
       for (let i = -side * 4; i < side * 4; i++) {
@@ -147,7 +189,8 @@ export class Wilderness {
         const h = this.region.get(px, pz);
         if (h < 0.31 || h > 5.4) continue;
         const k = Math.round((pz - this.region.z) / step) * n + Math.round((px - this.region.x) / step);
-        if(this.region.river[k]>.12) continue;
+        if (!clearGround(this.region, px, pz) || (dry && rand2 < 0.83)) continue;
+        if (this.preserve && Math.hypot(this.preserve.x - px, this.preserve.z - pz) < 9) continue;
         const forest =
           noise(px * 0.37, pz * 0.37) * 0.29 +
           noise(px * 0.137, pz * 0.137) * 0.24 +
@@ -168,15 +211,61 @@ export class Wilderness {
     this.trees.instanceMatrix.needsUpdate = true;
     if (this.trees.instanceColor) this.trees.instanceColor.needsUpdate = true;
   }
+  // Guided viewpoints use the same camera as free flight.
+  visit(key) {
+    this.focus = key;
+    this.ride = null;
+    this.timer = 2;
+    this.lastPatch = null;
+    const p = this.pose;
+    if (key === 'road' && this.route) {
+      const route = this.route;
+      if (Math.abs(route.x - this.region.x - 210) > 40 || Math.abs(route.z - this.region.z - 210) > 40) {
+        this.setRegion(new Region(this.geo, this.site, this.quality, route.x, route.z));
+      }
+      this.ride = { road: route, s: route.tunnel ? -14 : -27, paused: false, yaw: 0, pitch: 0 };
+      Object.assign(p, drivePose(route, this.ride.s));
+    } else if (key === 'wild' && this.preserve) {
+      const { x, z, h } = this.preserve;
+      const distance = this.preserve.marine ? 6.7 : 4.25;
+      let y = this.preserve.marine ? 2.15 : h + 1.17;
+      for (let i = 0; i <= distance; i += 0.25) y = Math.max(y, this.region.get(x, z + i) + 0.48);
+      Object.assign(p, { x, y, z: z + distance, yaw: 0, pitch: Math.atan2(h + 0.75 - y, distance) });
+    } else if (key === 'lava' && this.vent) {
+      const { x, z, rim } = this.vent;
+      Object.assign(p, { x: x + 8, y: rim + 9, z: z + 18, yaw: -Math.atan2(8, 18), pitch: -0.43 });
+    } else {
+      this.focus = null;
+      Object.assign(p, this.region.approach());
+    }
+    this.goal = p.y;
+  }
+  free() {
+    if (this.ride) {
+      // Exit above the terrain, never inside the mountain.
+      const p = this.pose;
+      this.goal = p.y = Math.max(p.y, this.region.get(p.x, p.z) + 1.8);
+    }
+    this.ride = null;
+    this.focus = null;
+  }
   look(dx, dy) {
+    if (this.ride) {
+      this.ride.yaw = clamp(this.ride.yaw + dx * 0.0039, -2.7, 2.7);
+      this.ride.pitch = clamp(this.ride.pitch - dy * 0.0036, -1.2, 1.2);
+      return;
+    }
     this.pose.yaw += dx * 0.0039;
     this.pose.pitch = clamp(this.pose.pitch - dy * 0.0036, -1.552, 1.19);
   }
   scale(factor) {
-    const floor = Math.max(0, this.region.get(this.pose.x, this.pose.z));
+    this.free();
+    const bore = passage(this.region.roads, this.pose, this.pose);
+    const floor = bore?.floor ?? Math.max(0, this.region.get(this.pose.x, this.pose.z));
     this.goal = clamp(floor + (this.goal - floor) / factor, 0.09, 85);
   }
   teleport(x, z) {
+    this.free();
     Object.assign(this.pose, { x, z });
     this.goal = this.pose.y = Math.max(4, Math.max(0, this.region.get(x, z)) + 6);
     this.lastPatch = null;
@@ -188,26 +277,59 @@ export class Wilderness {
     const dx = down('KeyD') - down('KeyA') + view.stick.x,
       dz = down('KeyW') - down('KeyS') - view.stick.y;
     const up = down('Space') - Math.max(down('ShiftLeft'), down('ShiftRight'));
-    const altitude = Math.max(0.25, p.y - Math.max(0, this.region.get(p.x, p.z)));
-    const speed =
-      (dt * clamp(1.2 + altitude * 0.86, 1.8, 43) * (down('KeyF') ? 3 : 1)) / Math.max(1, Math.hypot(dx, dz));
-    const ca = Math.cos(p.yaw),
-      sa = Math.sin(p.yaw);
-    p.x += (dx * ca + dz * sa) * speed;
-    p.z += (dx * sa - dz * ca) * speed;
-    if (
-      Math.abs(p.x - this.region.x - 210) > 49 ||
-      Math.abs(p.z - this.region.z - 210) > 49 ||
-      this.quality !== settings.quality
-    ) {
-      this.quality = settings.quality;
-      this.setRegion(new Region(this.geo, this.site, this.quality, p.x, p.z));
+    if (this.ride && (up || Math.abs(dx) > 0.3)) this.free();
+    if (this.ride) {
+      const trip = this.ride;
+      trip.s = clamp(trip.s + dt * (dz ? dz * 4 : trip.paused ? 0 : 2.12), -31, 30);
+      if (trip.s >= 30) trip.paused = true;
+      Object.assign(p, drivePose(trip.road, trip.s));
+      p.pitch += trip.pitch;
+      p.yaw += trip.yaw;
+      this.goal = p.y;
+    } else {
+      if (up || dx || dz) this.focus = null;
+      const old = { x: p.x, y: p.y, z: p.z };
+      const altitude = Math.max(0.25, p.y - Math.max(0, this.region.get(p.x, p.z)));
+      const speed =
+        (dt * clamp(1.2 + altitude * 0.86, 1.8, 43) * (down('KeyF') ? 3 : 1)) /
+        Math.max(1, Math.hypot(dx, dz));
+      const ca = Math.cos(p.yaw),
+        sa = Math.sin(p.yaw);
+      p.x += (dx * ca + dz * sa) * speed;
+      p.z += (dx * sa - dz * ca) * speed;
+      if (
+        Math.abs(p.x - this.region.x - 210) > 49 ||
+        Math.abs(p.z - this.region.z - 210) > 49 ||
+        this.quality !== settings.quality
+      ) {
+        this.quality = settings.quality;
+        this.setRegion(new Region(this.geo, this.site, this.quality, p.x, p.z));
+      }
+
+      this.goal = clamp(this.goal + up * dt * (1.3 + altitude * 0.99), 0.09, 85);
+      const tunnel = passage(this.region.roads, old, p);
+      if (tunnel) {
+        p.x = tunnel.x;
+        p.z = tunnel.z;
+        this.goal = clamp(this.goal, tunnel.floor, tunnel.cap);
+        p.y = clamp(damp(p.y, this.goal, 7, dt), tunnel.floor, tunnel.cap);
+      } else {
+        const floor = Math.max(
+          0,
+          this.region.get(p.x, p.z),
+          this.region.get(p.x + 0.28 * sa, p.z - 0.28 * ca),
+        );
+        p.y = Math.max(floor + 0.14, damp(p.y, this.goal, 7, dt));
+        for (const road of this.region.roads) {
+          const { s, b } = local(road, p.x, p.z);
+          if (Math.abs(s) < 32 && Math.abs(b) < 0.43) p.y = Math.max(p.y, grade(road, s) + 0.135);
+        }
+      }
     }
     if (!this.lastPatch || Math.abs(this.lastPatch[0] - p.x) > 6 || Math.abs(this.lastPatch[1] - p.z) > 6)
       this.grow();
-    this.goal = clamp(this.goal + up * dt * (1.3 + altitude * 0.99), 0.09, 85);
-    const floor = Math.max(0, this.region.get(p.x, p.z), this.region.get(p.x + 0.28 * sa, p.z - 0.28 * ca));
-    p.y = Math.max(floor + 0.14, damp(p.y, this.goal, 7, dt));
+    this.ash(this.u.time.value, p);
+    this.fauna(this.u.time.value, p);
     const ease = 1 - smoothstep(this.timer, 0, 1.55);
     cam.position.set(p.x, p.y + ease * 50, p.z);
     cam.rotation.set(lerp(p.pitch, -1.04, ease), -p.yaw, 0, 'YXZ');
@@ -220,7 +342,7 @@ export class Wilderness {
   render() {
     const { renderer, cam, u } = this;
     renderer.getDrawingBufferSize(u.resolution.value);
-    u.reflection.value = Number(this.quality !== 'low');
+    u.reflection.value = Number(this.quality !== 'low' && !this.ride);
     if (u.reflection.value) {
       this.rt.setSize(
         this.quality === 'high' ? 640 : 384,
@@ -231,11 +353,13 @@ export class Wilderness {
       this.reflected.rotation.set(-cam.rotation.x, cam.rotation.y, 0, 'YXZ');
       this.water.visible = false;
       this.trees.visible = false;
+      this.details.visible = false;
       renderer.setRenderTarget(this.rt);
       renderer.render(this.scene, this.reflected);
       renderer.setRenderTarget(null);
       this.water.visible = true;
       this.trees.visible = true;
+      this.details.visible = true;
     }
     renderer.render(this.scene, cam);
   }

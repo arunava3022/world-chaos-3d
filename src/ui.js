@@ -102,6 +102,8 @@ export function instructions() {
     <p><strong>Save world</strong> keeps one planet in this browser. It loads when you return. Reset restores the original Earth and leaves your save intact.</p>
     <p><strong>Enter world</strong> takes you to a collision first. You can also use Pin and tap anywhere on Earth. Try collision aligns South America and Africa in one undoable edit.</p>
     <p>Fly with WASD or the touch stick. Hold F for speed. Drag to look, or capture the mouse with the mouse icon. Esc releases it. Scroll, pinch or use Space and Shift for altitude.</p>
+    <p><strong>Places</strong> takes you to wildlife reserves, volcanoes and monuments. On the ground, use Drive for a guided trip. Drag to look, use W and S to change speed or reverse, and choose Fly to leave the road. Wildlife brings you close to the local animals.</p>
+    <p>Deep collisions can close a strait, raise a volcanic ridge and let wildlife cross between continents. Try collision, then Enter world and choose Wildlife or Volcano.</p>
     <p>Use Map to jump across the landscape, follow coordinates from Google Maps, or compare original locations. Orbit lets you fly around Earth and dive again.</p>
     <details id="credits"><summary>Terrain credits</summary><p>Earth imagery from NASA, Tom Patterson and Natural Earth. Alpine relief adapted from Mapzen Terrain Tiles. Europe terrain data produced using Copernicus data and information funded by the European Union – EU-DEM layers. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Global ETOPO1 terrain data from NOAA.</p></details>
     <div class="row"><button class="primary" data-action="close">Got it</button></div>`,
