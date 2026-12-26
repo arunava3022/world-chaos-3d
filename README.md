@@ -1,21 +1,40 @@
 # WORLD CHAOS 3D
 
-Move seven continents on a WebGL globe, drive a mountain pass and explore wildlife habitats in the world you create.
+Explore Earth from the air, move seven continents on a WebGL globe and see what happens when two coastlines meet.
 
-![Macaws and giraffes at the new land bridge](docs/land-bridge.jpg)
+![The Matterhorn in the aerial explorer](docs/alps.jpg)
 
 ## Play
 
-Download [WORLD-CHAOS-3D.html](WORLD-CHAOS-3D.html) with GitHub’s **Download raw file** button and open it in a WebGL 2 browser. All assets and game code are embedded. Alternatively, start a static server in this extracted folder with `python3 -m http.server 3000` and open `http://localhost:3000/`. A GPU with hardware acceleration gives the best experience. Choose Low graphics on slower devices.
+Download [WORLD-CHAOS-3D.html](WORLD-CHAOS-3D.html) with GitHub’s **Download raw file** button and open it in a WebGL 2 browser. The Matterhorn and Midtown starter views, their AI panoramas, the globe and the simulation are included. Other aerial destinations, **NASA Worldview** and the **Roads** layer stream tiles over the internet. Tile providers receive requests for the area you view.
 
-For a first flight, choose **Create world → Try collision → Enter world**. This aligns South America with Africa in one undoable edit. Choose **Wildlife** to see giraffes and macaws meet, **Volcano** to visit the new crater or **Drive** to travel through the mountain pass. Return to the editor, rotate South America and fly back in to see the changed terrain.
+To run from the project folder, start a static server with `python3 -m http.server 3000` and open `http://localhost:3000/`. A browser with hardware acceleration gives the best experience. Choose Low graphics in the main menu on slower devices.
 
-Use **Places** on the main menu for a direct trip without editing Earth. Search for a region or an animal. Try Alpine pass, Serengeti, Mount Fuji, Antarctic coast or Gulf of Alaska. The list also includes your current plate boundaries and five landmarks.
+## Where to start
+
+- The opening flight looks over the Matterhorn. Choose **AI ground view** to look around an imagined alpine lake. The arrow beside the mountain name takes you to Midtown Manhattan. Try the ground view again for a street panorama.
+- **Search Earth** accepts place names from a local index of 7,342 Natural Earth locations, decimal coordinates and Google Maps, Google Earth and NASA Worldview links that include coordinates. Try Kolkata, Mount Fuji or Venice. The search also includes wildlife and volcano trips.
+- **NASA Worldview** opens a satellite map centered on your location. Choose a date for daily NOAA-20 VIIRS or Aqua MODIS imagery. The date starts three days back to allow for processing. Blue Marble and the 2012 city lights are fixed composites. Drag or zoom the map and choose **Explore in 3D** to fly to the center. Daily imagery can show clouds or gaps in orbital coverage.
+- **Google Earth ↗** opens Google Earth in a new tab at the same coordinates on the original planet. **Worldview ↗** opens NASA’s full viewer. Both require an internet connection.
+- Choose **Roads** to show real roads, bridges, dashed tunnels, waterways and place names. Choose **2D** for an overhead view. Map details depend on OpenStreetMap coverage. The overlay follows the first source region at a collision.
+- Choose **World editor → Try collision → Enter world** to bring South America and Africa together. Choose **Simulation** to explore that new terrain. **Wildlife** shows giraffes and macaws meeting, **Volcano** visits the crater and **Drive** follows a generated mountain pass. Use **Aerial** to return to the map.
+- The globe logo opens the main menu. **Orbit** returns to the globe, where you can aim the crosshair and select **Dive**.
+
+## Map coverage
+
+Aerial mode drapes Swiss and US aerial photographs or global Sentinel-2 imagery over measured terrain. Midtown adds 10,595 building footprints with roof heights from NYC Open Data and generated facades. Other areas show buildings in the imagery. Zooming past the resolution of a source will blur details. Aerial coverage stops near 85° latitude. Imagery dates and resolution vary. The two fixed ground panoramas are AI-generated scenes, so buildings and road layouts can differ from the real places. No Google imagery is bundled or streamed.
+
+The **Simulation** button opens the generated, playable landscape. The simulation uses its own local routes and exaggerated landmarks. It can run offline. Edited collisions are fictional in both views. The coordinates on the aerial map refer to the original source geography.
+
+![Macaws and giraffes at the new land bridge](docs/land-bridge.jpg)
 
 ## Controls
 
 | Where | Action | Controls |
 | --- | --- | --- |
+| Aerial | Orbit or tilt | Drag. Use right-drag, WASD or the four-arrow button to pan. In 2D, drag to pan. |
+| Aerial | Zoom | Scroll, pinch, + or − |
+| AI ground view | Look around or leave | Drag to turn, scroll to zoom, then choose Back to 3D or Esc |
 | Main menu | Turn or zoom Earth | Drag, scroll or pinch |
 | Editor | Select land | Click land or choose a continent by name |
 | Editor | Move land | Drag it across the globe |
@@ -47,7 +66,7 @@ In flight over terrain, choose **Map → Find a Google Maps location**. Paste de
 
 The source links on the map open the original locations in Google Maps satellite view in a separate tab. These optional links require a connection. The terrain map inside the game shows your modified world. No Google imagery, API key or network service is needed to run the simulation.
 
-## How the landscape works
+## How the simulation works
 
 Each continent is a separate curved mesh. The seven groups use approximate boundaries, with nearby islands and Oceania grouped under Australia. Country names identify original terrain at a landing site. Countries move with their parent continent. Very small islands and narrow channels can fall below the resolution of the global atlas.
 
@@ -63,6 +82,8 @@ A small neural network trained on real global relief predicts fine-scale roughne
 
 The compiled game and preprocessed assets are included. For development, install Node.js 22.12+ and run `npm ci`, `npm test` and `npm run build`. Building updates game.js and writes the portable HTML to the parent directory. Copy that file back here to update the standalone snapshot in this repository. The tests exercise the included data, collision behavior, streaming terrain, location lookup, tunnel clearance, volcanic terrain and animal habitats.
 
+- `src/survey.js` and `imagery.js` handle terrain, tile packs and camera movement. `streets.js` draws street data and place labels, `metropolis.js` builds Midtown `panorama.js` renders spherical views and `worldview.js` displays NASA GIBS imagery.
+- `tools/survey.py` rebuilds starter tiles with Pillow and NumPy. `tools/city.py` converts the NYC building data. `tools/places.py` builds the city index with pyshp. Run from the project root. The scripts cache source data in `../scratch`.
 - `src/main.js`, `view.js`, `ui.js` and `history.js` handle modes, input, camera transitions and saves.
 - `src/planet.js` and `shaders.js` implement the globe, overlap shading, day and night lighting, atmosphere and cloud layers.
 - `src/geography.js` finds contact areas, maps locations to source countries and runs the local relief model.

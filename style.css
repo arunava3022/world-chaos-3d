@@ -1495,3 +1495,625 @@ body[data-mode='explore'] header .square {
 #placeSearch:focus {
   outline: 1px solid #ff9555;
 }
+
+/* Aerial map. Keep the image unobstructed between the corner controls. */
+body:not([data-mode='survey']) #survey,
+body[data-mode='survey'] :is(header, footer, .tools, #shade, #crosshair, #flare, #dive) {
+  display: none;
+}
+#survey {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  color: white;
+  --pad: clamp(16px, 2.5vw, 48px);
+  --glass: rgba(10, 20, 29, 0.82);
+  background: linear-gradient(
+    180deg,
+    #06101b36 0%,
+    transparent 18%,
+    transparent 60%,
+    #05142736 84%,
+    #06121ecd 100%
+  );
+}
+#survey button,
+#survey a {
+  pointer-events: auto;
+}
+#survey button {
+  text-transform: none;
+  font: normal 14px Space;
+  letter-spacing: 0;
+  gap: 9px;
+}
+#survey :where(.skybar, .groundLinks, #earthTools) button,
+#survey .destinationLine button {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 24px;
+  background: var(--glass);
+  box-shadow:
+    inset 0 0 0 1px #ffffff2b,
+    0 2px 12px #0002;
+  backdrop-filter: blur(15px);
+}
+#survey button:hover,
+#survey button[aria-pressed='true'] {
+  background: #214155;
+}
+#survey button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px #ffb971;
+}
+.skybar,
+.groundLinks,
+.destinationLine {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.skybar {
+  position: absolute;
+  top: var(--pad);
+  left: var(--pad);
+  right: var(--pad);
+}
+#survey #earthBrand {
+  font: 16px Raj;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  gap: 5px;
+}
+#earthBrand b {
+  color: #ff914b;
+}
+#earthBrand svg {
+  margin-right: 5px;
+  color: #ff994d;
+}
+#survey .skybar #earthSearch {
+  background: #fffffff2;
+  color: #182939;
+  min-width: 190px;
+  justify-content: flex-start;
+}
+#earthBuild {
+  margin-left: auto;
+}
+#reading {
+  position: absolute;
+  left: var(--pad);
+  bottom: calc(var(--pad) + 16px);
+  text-shadow: 0 2px 10px #000b;
+}
+#survey .kicker {
+  font: 600 14px Raj;
+  letter-spacing: 0.19em;
+  color: #ffe8c9;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#survey .kicker:before {
+  content: '';
+  width: 22px;
+  height: 2px;
+  background: #ff934b;
+}
+.destinationLine {
+  margin: 6px 0 9px;
+  gap: 17px;
+}
+#pointName {
+  font: normal clamp(30px, 3.6vw, 68px) / 1.1 Space;
+  text-transform: none;
+  letter-spacing: -0.045em;
+  margin: 0;
+  max-width: 72vw;
+}
+#positionText {
+  font: 12px Mono;
+  opacity: 0.91;
+}
+#survey .destinationLine button,
+#survey .groundLinks button:last-child {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  flex-shrink: 0;
+}
+.groundLinks {
+  margin-top: 20px;
+}
+#survey .groundLinks button {
+  height: 38px;
+  font-size: 13px;
+}
+#survey .groundLinks svg {
+  width: 17px;
+}
+#earthTools {
+  position: absolute;
+  bottom: calc(var(--pad) + 19px);
+  right: var(--pad);
+  display: grid;
+  gap: 7px;
+}
+#survey #earthTools button {
+  padding: 0;
+  width: 44px;
+  height: 44px;
+}
+#survey #earthTools button:first-child {
+  height: 58px;
+  margin-bottom: 4px;
+}
+#needle {
+  display: block;
+  font: 11px Mono;
+  transform-origin: 50% 62%;
+}
+#needle i {
+  display: block;
+  height: 26px;
+  width: 14px;
+  background: linear-gradient(#ff7655 50%, #f5f6ff 50%);
+  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0 50%);
+}
+#sourceLine {
+  position: absolute;
+  right: var(--pad);
+  bottom: 10px;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font: 11px Space;
+  text-shadow: 0 1px 4px #000;
+}
+#sourceLine a,
+#survey #sourceLine button {
+  color: #fff;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+#mapStatus {
+  font: 12px Space;
+  margin-bottom: 13px;
+}
+#mapStatus:empty {
+  display: none;
+}
+#mapStatus:not(:empty) {
+  background: #102430aa;
+  display: table;
+  padding: 7px 12px;
+  border-radius: 5px;
+}
+#mapStatus.busy:before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: #ff904d;
+  animation: flash 1s infinite alternate;
+}
+@keyframes flash {
+  to {
+    opacity: 0.4;
+  }
+}
+#survey .icon {
+  height: 19px;
+  width: 19px;
+}
+#modal .coordinateSearch {
+  display: flex;
+  gap: 6px;
+}
+#modal .coordinateSearch button {
+  padding: 0 12px;
+}
+@media (max-width: 720px) {
+  #survey #earthBrand {
+    font-size: 0;
+    gap: 0;
+    padding: 0;
+    width: 41px;
+    letter-spacing: 0;
+  }
+  #earthBrand svg {
+    margin: 0;
+  }
+  #survey .skybar #earthSearch {
+    min-width: 0;
+    flex: 1;
+  }
+  #survey .skybar button {
+    height: 41px;
+    font-size: 13px;
+    padding: 0 11px;
+  }
+  #survey #earthBuild svg {
+    display: none;
+  }
+  #positionText {
+    font-size: 10px;
+  }
+  #sourceLine {
+    font-size: 9px;
+    gap: 6px;
+    left: var(--pad);
+    justify-content: flex-end;
+  }
+  #survey #earthTools button {
+    height: 38px;
+    width: 38px;
+  }
+  .groundLinks {
+    gap: 6px;
+    margin-top: 12px;
+  }
+  #survey .groundLinks button {
+    padding: 0 11px;
+    font-size: 12px;
+  }
+  #reading {
+    bottom: 52px;
+  }
+  #pointName {
+    max-width: 60vw;
+  }
+  .destinationLine {
+    gap: 7px;
+  }
+  #trips {
+    max-width: calc(100vw - 36px);
+    flex-wrap: wrap;
+  }
+}
+@media (max-height: 530px) {
+  #survey #earthTools {
+    grid-template-columns: repeat(2, 40px);
+    gap: 3px;
+  }
+  #survey #earthTools button,
+  #survey #earthTools button:first-child {
+    width: 38px;
+    height: 38px;
+    margin: 0;
+  }
+  #needle {
+    font-size: 8px;
+  }
+  #needle i {
+    height: 16px;
+  }
+}
+
+#survey .groundLinks [data-action='panorama'] {
+  background: #ffd4a1;
+  color: #16212b;
+}
+#survey .groundLinks [data-action='panorama']:hover {
+  background: #ffe7cb;
+}
+#survey.inside :is([data-action='north'], [data-action='dragMode'], [data-action='plan'], #mapCredits) {
+  display: none;
+}
+#survey.inside #province {
+  color: #ffcf97;
+}
+@media (max-width: 510px) {
+  #survey .groundLinks button {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  #survey .groundLinks button:not(:last-child) svg {
+    display: none;
+  }
+  #survey #earthTools {
+    bottom: 108px;
+  }
+  #survey #pointName {
+    font-size: 26px;
+  }
+}
+@media (max-width: 365px) {
+  #survey .groundLinks button {
+    padding: 0 8px;
+    font-size: 11px;
+  }
+  #survey .skybar button {
+    padding: 0 8px;
+    font-size: 11px;
+    gap: 5px;
+  }
+}
+#streetNames {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#routeStatus {
+  font: 12px Space;
+}
+#routeStatus:not(:empty) {
+  margin-bottom: 9px;
+}
+#survey.inside :is(#roadLayer, #osm, #routeStatus) {
+  display: none;
+}
+#survey #roadLayer[aria-pressed='true'] {
+  color: #ffdb9e;
+}
+@media (max-width: 810px) {
+  #survey #roadLayer span {
+    display: none;
+  }
+  #survey #roadLayer {
+    padding: 0;
+    width: 41px;
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 420px) {
+  #survey .skybar {
+    gap: 5px;
+  }
+  #survey .skybar #earthSearch {
+    font-size: 12px;
+    padding: 0 8px;
+    gap: 5px;
+  }
+  #survey #earthBuild {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+  #survey #sourceLine {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 362px) {
+  #survey .skybar #earthSearch svg {
+    display: none;
+  }
+  #survey .skybar #earthSearch {
+    justify-content: center;
+  }
+}
+#survey.waiting:not(.inside) {
+  background: linear-gradient(to bottom, #0e20387d, #081827cc);
+  backdrop-filter: blur(12px);
+}
+#survey.inside #mapStatus {
+  display: none;
+}
+#skySources {
+  display: flex;
+  position: absolute;
+  left: var(--pad);
+  top: calc(var(--pad) + 54px);
+  gap: 8px;
+}
+#survey.inside #skySources {
+  display: none;
+}
+#survey #skySources :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  background: var(--glass);
+  border-radius: 23px;
+  height: 34px;
+  padding: 0 14px;
+  color: #fff;
+  font: 13px Space;
+  text-decoration: none;
+  border: 1px solid #ffffff36;
+  backdrop-filter: blur(12px);
+}
+#survey #skySources :is(a, button):hover {
+  background: #214155;
+}
+#skySources button:before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #87cfff;
+}
+#worldview {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: #081926;
+  color: #fff;
+  touch-action: none;
+  --gap: clamp(14px, 2.5vw, 44px);
+}
+#observations {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  background: radial-gradient(#345064, #081926);
+}
+#observations:active {
+  cursor: grabbing;
+}
+#observations img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+#observations img[data-state='missing'] {
+  visibility: hidden;
+}
+.obsCard,
+#obsStatus {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #0c1927eb;
+  box-shadow: 0 1px 13px #04122044;
+  backdrop-filter: blur(14px);
+  border-radius: 25px;
+  padding: 5px;
+  border: 1px solid #fff2;
+}
+#worldview button,
+#worldview select,
+#worldview input {
+  font: 14px Space;
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+  color: #fff;
+  border: none;
+  background: transparent;
+  border-radius: 30px;
+  height: 36px;
+  padding: 0 9px;
+}
+#worldview option {
+  background: #0b1b29;
+}
+#worldview button:hover,
+#worldview select,
+#worldview input {
+  background: #324657;
+}
+#worldview button svg {
+  width: 17px;
+  height: 17px;
+}
+.obsHeader {
+  left: var(--gap);
+  top: var(--gap);
+}
+.obsHeader strong {
+  font: 15px Space;
+  color: white;
+}
+#obsTime {
+  top: var(--gap);
+  right: var(--gap);
+}
+#obsTime button {
+  font: 26px Space;
+  width: 33px;
+}
+#obsStatus {
+  left: var(--gap);
+  bottom: 103px;
+  font: 12px Space;
+  padding: 8px 15px;
+  pointer-events: none;
+}
+#obsStatus:empty {
+  display: none;
+}
+.obsLocation {
+  left: var(--gap);
+  bottom: 44px;
+  padding-left: 15px;
+}
+#worldview #obsDive {
+  background: #ffd4a1;
+  color: #16212b;
+  padding: 0 15px;
+}
+.obsLocation small {
+  font: 12px Mono;
+}
+.obsZoom {
+  right: var(--gap);
+  bottom: 44px;
+  flex-direction: column;
+  gap: 2px;
+}
+.obsFoot {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  font: 11px Space;
+  display: flex;
+  gap: 13px;
+  padding: 7px 15px;
+  background: #061522bf;
+  border-radius: 8px 0 0 0;
+}
+.obsFoot a {
+  color: white;
+}
+#obsTarget {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 15px;
+  height: 15px;
+  transform: translate(-50%, -50%);
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #142132,
+    inset 0 0 0 1px #142132;
+  pointer-events: none;
+}
+@media (max-width: 720px) {
+  #obsTime {
+    top: calc(var(--gap) + 54px);
+    left: var(--gap);
+    right: auto;
+  }
+  #survey #skySources :is(a, button) {
+    font-size: 12px;
+    height: 31px;
+    padding: 0 11px;
+  }
+  #skySources {
+    top: calc(var(--pad) + 49px);
+  }
+  .obsHeader strong,
+  #worldview select {
+    font-size: 12px;
+  }
+  .obsHeader {
+    gap: 4px;
+  }
+  .obsLocation small {
+    font-size: 10px;
+  }
+  #worldview #obsDive {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+  .obsFoot {
+    font-size: 10px;
+    gap: 9px;
+  }
+}
+@media (max-width: 390px) {
+  .obsZoom {
+    bottom: 105px;
+  }
+  .obsHeader strong {
+    max-width: 74px;
+  }
+}

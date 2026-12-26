@@ -325,6 +325,7 @@ export class Geography {
     const i = this.ids[y * W + x] - 1;
     if (i >= 0) point.applyQuaternion(this.planet.meshes[i].quaternion);
     const ids = this.under(point);
+    if (ids.includes(i)) ids.sort((a, b) => Number(b === i) - Number(a === i));
     return { point, ids, type: ids.length > 1 ? 'Collision' : 'Map coordinates' };
   }
   place(point) {

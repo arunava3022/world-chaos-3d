@@ -4,6 +4,16 @@ export function parseLocation(text) {
   let source = text.trim();
   if (/^https?:\/\//i.test(source)) {
     try {
+      const url = new URL(source);
+      if (url.hostname === 'worldview.earthdata.nasa.gov' && url.searchParams.has('v')) {
+        const box = url.searchParams.get('v').split(',');
+        if (box.length !== 4 || box.some((value) => !value.trim() || !Number.isFinite(Number(value))))
+          return null;
+        const [west, south, east, north] = box.map(Number);
+        if (south < -90 || north > 90 || south > north || Math.abs(east - west) > 360) return null;
+        const center = (west + east + (east < west ? 360 : 0)) / 2;
+        return { lat: (south + north) / 2, lon: ((((center + 180) % 360) + 360) % 360) - 180 };
+      }
       source = decodeURIComponent(source);
     } catch {
       return null;

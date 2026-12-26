@@ -30,6 +30,7 @@ export function anchored(geo, [type, id, lon, lat]) {
   const point = ll(lon, lat).applyQuaternion(geo.planet.meshes[id].quaternion);
   const ids = geo.under(point);
   if (!ids.includes(id)) ids.unshift(id);
+  else ids.sort((a, b) => Number(b === id) - Number(a === id));
   return { point, ids, type };
 }
 

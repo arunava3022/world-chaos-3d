@@ -81,6 +81,7 @@ test('Source locations follow the plates and return to the same collision', () =
     const roundTrip = geo.fromOriginal({ lat, lon });
     assert.ok(roundTrip.point.distanceTo(site.point) < 1e-7);
     assert.equal(roundTrip.type, 'Collision');
+    assert.equal(roundTrip.ids[0], i);
   }
 });
 test('Streaming an adjacent tile preserves shared terrain heights', () => {

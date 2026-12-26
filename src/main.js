@@ -1,5 +1,9 @@
+import { earthLink, setupWorldview } from './worldview.js';
+import { Survey } from './survey.js';
+import { tours } from './imagery.js';
+import { anchored } from './terrain-features.js';
 import { places } from './places.js';
-import { Geography, loadGeology, ll, title } from './geography.js';
+import { Geography, loadGeology, ll, title, angles } from './geography.js';
 import { Wilderness } from './wilderness.js';
 import { openMap } from './atlas.js';
 import * as T from 'three';
@@ -49,6 +53,114 @@ async function init() {
   const root = planet.root;
   const geography = new Geography(planet, data);
   const world = new Wilderness(geography, renderer);
+  const air = new Survey(geography, renderer, (message, busy, failed) => {
+    $('#survey').classList.toggle('waiting', !!busy || !!failed);
+    $('#mapStatus').textContent = failed
+      ? 'Map unavailable here · Try Simulation or search for Midtown'
+      : message;
+    $('#mapStatus').classList.toggle('busy', busy);
+  });
+  const destination = (t) => ({ ...anchored(geography, t), tour: t, original: [t[2], t[3]] });
+  const worldview = setupWorldview((pos) => {
+    const preset = tours.find((t) => Math.abs(t[2] - pos.lon) < 0.0001 && Math.abs(t[3] - pos.lat) < 0.0001);
+    launch(preset ? destination(preset) : { ...geography.fromOriginal(pos), original: [pos.lon, pos.lat] });
+  });
+  let trip = 0,
+    panMode = false,
+    lastRead = 0;
+  function launch(site) {
+    if (Math.abs(site.original?.[1] ?? angles(geography.origin(site, site.ids[0] ?? -1))[1]) > 85) {
+      mode('explore');
+      sites = [site, ...geography.destinations(selected)];
+      siteIndex = 0;
+      groundStart();
+      toast('Polar region · Using simulated terrain beyond the aerial map');
+      return;
+    }
+    if (document.pointerLockElement) document.exitPointerLock();
+    finish();
+    pointers.clear();
+    view.setMode('explore');
+    if (picking) pin();
+    document.body.dataset.mode = 'survey';
+    descending = ground = false;
+    syncLanding();
+    air.spin = false;
+    btn('motion').setAttribute('aria-pressed', false);
+    $('#toast').classList.remove('show');
+    canvas.style.cursor = 'grab';
+    if (tours.includes(site.tour)) trip = tours.indexOf(site.tour);
+    const names = site.ids.map((i) => geography.originName(site, i)).join(' × ');
+    $('#pointName').textContent =
+      site.type === 'Map coordinates' || site.type === 'Landing pin' || site.type === 'Wilderness'
+        ? names || 'Open ocean'
+        : site.type;
+    air.province = site.tour?.[7] || (site.ids.length > 1 ? names : 'Aerial explorer');
+    $('#positionText').textContent = '';
+    const done = air.begin(site, settings.quality).catch((error) => {
+      console.error(error);
+      air.status('Unable to load terrain', false, true);
+    });
+    numbers();
+    return done;
+  }
+  let creditKey;
+  function credits() {
+    const key = [air.provider, !!air.border, air.u.urban.value, air.usesEO].join('/');
+    if (key === creditKey) return;
+    creditKey = key;
+    $('#mapCredits').innerHTML =
+      (air.provider === 'ch' ? '© swisstopo · ' : air.provider === 'us' ? 'USGS · ' : '') +
+      (air.u.urban.value
+        ? 'NYC Open Data'
+        : (air.provider === 'eo' || air.border || air.usesEO
+            ? '<a href="https://tiles.maps.eox.at/" target="_blank" rel="noopener">EOX · Sentinel-2</a> · '
+            : '') + 'Mapzen');
+  }
+  function numbers() {
+    credits();
+    const inside = !!air.panorama;
+    $('#survey').classList.toggle('inside', inside);
+    const photo = btn('panorama');
+    photo.hidden = !air.groundImage;
+    const text = inside ? 'Back to 3D' : 'AI ground view';
+    if (photo.textContent !== text) photo.textContent = text;
+    $('#province').textContent = inside ? 'AI panorama' : air.province;
+    if (inside) {
+      $('#positionText').textContent = 'Drag to look around · Scroll or pinch to zoom';
+      return;
+    }
+    const [lon, lat] = air.f.coords(air.x, air.z);
+    $('#googleEarth').href = earthLink([lon, lat], air.range);
+    const range = air.range < 1 ? Math.round(air.range * 1000) + ' m' : air.range.toFixed(1) + ' km';
+    $('#positionText').textContent =
+      Math.abs(lat).toFixed(4) +
+      '° ' +
+      (lat >= 0 ? 'N' : 'S') +
+      '  ' +
+      Math.abs(lon).toFixed(4) +
+      '° ' +
+      (lon >= 0 ? 'E' : 'W') +
+      '   /   ' +
+      range;
+    $('#needle').style.transform = 'rotate(' + -air.yaw + 'rad)';
+    const plan = air.pitch < 0.08;
+    btn('plan').textContent = plan ? '3D' : '2D';
+    btn('plan').title = plan ? 'Tilt into 3D' : 'Top-down map';
+  }
+  function fromAir() {
+    const loc = air.location();
+    mode('explore');
+    descending = false;
+    view.flight = 1;
+    view.travel.identity();
+    view.tilt = 0;
+    view.height = view.targetHeight = 0.08;
+    aimAt(loc.point);
+    root.quaternion.copy(view.focusTarget);
+    view.focusTarget = null;
+    syncLanding();
+  }
   let picking = false,
     ground = false,
     descending = false,
@@ -164,12 +276,7 @@ async function init() {
         return;
       }
       const ids = geography.under(p);
-      sites = [
-        { point: p, ids, type: ids.length > 1 ? 'Collision' : 'Landing pin' },
-        ...geography.destinations(selected),
-      ];
-      siteIndex = 0;
-      groundStart();
+      launch({ point: p, ids, type: ids.length > 1 ? 'Collision' : 'Landing pin' });
     }
   }
   function pin() {
@@ -197,6 +304,18 @@ async function init() {
     toast('South America × Africa · Enter world to explore');
   }
   function scale(factor) {
+    if (air.active) {
+      if (!air.panorama && factor < 1 && air.target >= Math.min(34, air.f.span / 1000) - 0.01) {
+        fromAir();
+        return;
+      }
+      air.scale(factor);
+      return;
+    }
+    if (view.flying && !ground && !descending && view.targetHeight <= 0.032 && factor > 1) {
+      orbit();
+      return;
+    }
     if (ground) world.scale(factor);
     else if (!descending) view.scale(factor);
   }
@@ -252,6 +371,7 @@ async function init() {
     reflect();
   }
   function mode(next) {
+    if (air.active) air.close();
     if (document.pointerLockElement) document.exitPointerLock();
     finish();
     pointers.clear();
@@ -357,8 +477,76 @@ async function init() {
     reflect();
   }
   const actions = {
+    aerial: () => launch(destination(tours[trip])),
+    tourNext: () => launch(destination(tours[(trip + 1) % tours.length])),
+    worldview: () => worldview(air.f.coords(air.x, air.z)),
+    streets: (b) => {
+      air.streets = !air.streets;
+      b.setAttribute('aria-pressed', air.streets);
+      $('#osm').hidden = !air.streets;
+      if (air.streets) air.requestRoutes();
+      else air.clearRoutes();
+    },
+    panorama: () => {
+      air.toggleGround();
+      numbers();
+    },
+    motion: (b) => {
+      air.spin = !air.spin;
+      b.setAttribute('aria-pressed', air.spin);
+    },
+    dragMode: (b) => {
+      panMode = !panMode;
+      b.setAttribute('aria-pressed', panMode);
+      toast(panMode ? 'Drag to pan' : 'Drag to rotate');
+    },
+    north: () => {
+      air.yaw = 0;
+      air.spin = false;
+      btn('motion').setAttribute('aria-pressed', false);
+    },
+    plan: () => {
+      air.pitch = air.pitch < 0.08 ? 1.08 : 0.001;
+      numbers();
+    },
+    airIn: () => scale(1.52),
+    airOut: () => scale(1 / 1.52),
+    airSite: () => launch(world.site),
+    planetView: fromAir,
+    sandbox: () => {
+      const site = air.location();
+      mode('explore');
+      sites = [site, ...geography.destinations(selected)];
+      siteIndex = 0;
+      groundStart();
+    },
+    tips: () =>
+      modal(
+        'Explore Earth',
+        `
+      <p>Drag to circle and tilt. Scroll, pinch or use + and − to zoom. Choose the four arrows to pan, or use WASD. Right-drag always pans. In 2D, drag to pan.</p>
+      <p><strong>NASA Worldview</strong> shows daily true-color imagery from NASA GIBS, plus Blue Marble and 2012 city lights. Drag the satellite map and choose Explore in 3D to visit the center. Google Earth opens the original location in a separate tab.</p>
+      <p><strong>Roads</strong> overlays mapped streets, bridges, dashed tunnels, rivers and place names. Choose 2D for an overhead map. In a collision zone the roads refer to the first source continent.</p>
+      <p>Search Earth accepts city names, landmarks, decimal coordinates and full Google Maps, Google Earth and NASA Worldview links with coordinates. Satellite and aerial coverage varies. The Matterhorn and Midtown views include local map data and an AI ground view. Each panorama is an imagined scene from one fixed viewpoint.</p>
+      <p><strong>Orbit</strong> returns to the globe. Aim the crosshair and press Dive. <strong>World editor</strong> lets you move continents. <strong>Simulation</strong> opens the generated scenery with wildlife, volcanoes and roads.</p>
+    `,
+      ),
+    sources: () =>
+      modal(
+        'Map data',
+        `
+      <p>Swiss aerial imagery © <a href="https://www.swisstopo.admin.ch/" target="_blank" rel="noopener">swisstopo</a>. USGS The National Map, USGS Imagery Only. Building outlines and roof heights from <a href="https://data.cityofnewyork.us/d/5zhs-2jue" target="_blank" rel="noopener">NYC Open Data</a>. Facades and roof details are generated.</p>
+      <p><a href="https://tiles.maps.eox.at/" target="_blank" rel="noopener">EOX::Maps</a> · EOxCloudless by EOX IT Services GmbH. Contains modified Copernicus Sentinel data 2016, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Imagery is shaded and projected onto terrain.</p>
+      <p>Elevation from <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen Terrain Tiles and contributors</a>. Collision terrain is fictional. Coordinates show original locations. Tile providers receive requests for viewed areas.</p>
+      <p>Satellite map imagery provided by NASA’s Global Imagery Browse Services (GIBS), part of NASA EOSDIS. Cloud cover, missing swaths and processing delays can affect daily imagery.</p>
+      <p>Roads, waterways and map labels © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> under ODbL, via <a href="https://versatiles.org/" target="_blank" rel="noopener">VersaTiles</a>.</p><p>City search uses Natural Earth populated places. Ground panoramas are AI-generated interpretations of the Matterhorn and Midtown.</p><details><summary>Elevation credits</summary><p>* ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and   funded under National Science Foundation awards 1043681, 1559691, and 1542736; * Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017; * Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM)   Österreich; * Canada terrain data contains information licensed under the Open Government   Licence – Canada; * Europe terrain data produced using Copernicus data and information funded by the   European Union - EU-DEM layers; * Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration * Mexico terrain data source: INEGI, Continental relief, 2016; * New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New   Zealand and the New Zealand Government (All rights reserved); * Norway terrain data © Kartverket; * United Kingdom terrain data © Environment Agency copyright and/or database right   2015. All rights reserved; * United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data   courtesy of the U.S. Geological Survey.</p></details>`,
+      ),
     places: () =>
       places(geography, (site, focus) => {
+        if (focus === 'aerial') {
+          launch(site);
+          return;
+        }
         mode('explore');
         sites = [site, ...geography.destinations(selected)];
         siteIndex = 0;
@@ -448,7 +636,7 @@ async function init() {
       settingsPanel(settings);
     } else actions[b.dataset.action]?.(b);
     if (settings.sound) clickSound();
-    if (dialog.open) view.keys.clear();
+    if (dialog.open || $('#worldview').open) view.keys.clear();
   });
   dialog.addEventListener('click', (e) => {
     if (e.target === dialog) {
@@ -476,6 +664,11 @@ async function init() {
     }
     view.focusTarget = null;
     view.pauseSpin = 5;
+    if (air.active) {
+      drag = { id, x, y, pan: !air.panorama && (e.button === 2 || panMode || air.pitch < 0.08), hit: -1 };
+      canvas.style.cursor = 'grabbing';
+      return;
+    }
     const p = view.point(x, y);
     if (picking && p && e.button === 0) {
       geography.place(view.local(p));
@@ -512,7 +705,10 @@ async function init() {
     const dx = x - drag.x,
       dy = y - drag.y;
     if (!drag.changed && Math.hypot(dx, dy) < 2) return;
-    if (view.flying) look(dx, dy);
+    if (air.active) {
+      if (drag.pan) air.pan((-dx * air.range) / innerHeight, (-dy * air.range) / innerHeight);
+      else air.rotate(dx, dy);
+    } else if (view.flying) look(dx, dy);
     else if (drag.hit >= 0) {
       if (!drag.changed) planet.front(drag.hit);
       const p = view.point(x, y, true);
@@ -573,10 +769,11 @@ async function init() {
     stick.firstElementChild.style.transform = '';
   });
   window.addEventListener('keydown', (e) => {
-    if (dialog.open) return;
+    if (dialog.open || $('#worldview').open) return;
     const k = e.code;
     if (k === 'Escape' && !document.pointerLockElement && !e.repeat) {
-      if (picking) pin();
+      if (air.panorama) actions.panorama();
+      else if (picking) pin();
       else if (view.flying) mode('edit');
       else if (view.mode === 'edit') mode('menu');
       return;
@@ -610,10 +807,16 @@ async function init() {
   function frame(now) {
     const dt = Math.min(0.65, Math.max(0, (now - last) * 0.001));
     last = now;
-    if (!dialog.open) {
+    if (!dialog.open && !$('#worldview').open) {
       elapsed += dt;
-      if (descending && view.flight >= 0.93) groundStart();
-      if (ground) {
+      if (descending && view.flight >= 0.93) launch(sites[siteIndex]);
+      if (air.active) {
+        air.draw(Math.min(dt, 0.18), view, settings);
+        if (now - lastRead > 90) {
+          numbers();
+          lastRead = now;
+        }
+      } else if (ground) {
         world.fly(Math.min(0.22, dt), view, settings);
         refreshTrip();
         world.render();
@@ -641,9 +844,10 @@ async function init() {
     requestAnimationFrame(frame);
   }
   reflect();
+  document.removeEventListener('click', queue);
+  await launch(destination(tours[0]));
   frame(last);
   $('#loading').hidden = true;
-  document.removeEventListener('click', queue);
   firstAction?.click();
 }
 init().catch((error) => {

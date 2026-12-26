@@ -10,7 +10,7 @@ await build({
   legalComments: 'inline',
 });
 
-const types = { webp: 'image/webp', png: 'image/png', woff2: 'font/woff2' };
+const types = { dat: 'application/octet-stream', webp: 'image/webp', png: 'image/png', woff2: 'font/woff2' };
 const assets = {};
 for (const file of readdirSync('assets')) {
   const type = types[file.split('.').at(-1)];
