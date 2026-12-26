@@ -4,6 +4,13 @@ import { lands, DEG, Y } from './planet.js';
 import countries from './countries.json' with { type: 'json' };
 import weights from './weights.json' with { type: 'json' };
 
+export const landmarks = [
+  ['Giza pyramids',1,31.1342,29.9792],
+  ['Eiffel Tower',2,2.2945,48.8584],
+  ['Christ the Redeemer',4,-43.2105,-22.9519],
+  ['Taj Mahal',0,78.0421,27.1751],
+  ['Empire State Building',3,-73.9857,40.7484],
+];
 export const EARTH = 6371;
 const W = 4096,
   H = 2048,
@@ -334,6 +341,10 @@ export class Geography {
       const i = (first + j) % 7;
       const point = ll(...coast[i]).applyQuaternion(this.planet.meshes[i].quaternion);
       sites.push({ point, ids: [i], type: 'Wilderness' });
+    }
+    for(const [type,i,lon,lat] of landmarks){
+      const point=ll(lon,lat).applyQuaternion(this.planet.meshes[i].quaternion);
+      sites.push({point, ids:[i], type});
     }
     return sites;
   }

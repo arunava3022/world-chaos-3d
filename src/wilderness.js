@@ -1,3 +1,4 @@
+import { monuments } from './monuments.js';
 import * as T from 'three';
 import { Region, noise } from './region.js';
 import * as gl from './nature-shaders.js';
@@ -32,6 +33,9 @@ export class Wilderness {
     this.geo = geo;
     this.renderer = renderer;
     this.scene = new T.Scene();
+    const sun = new T.DirectionalLight(0xffebcc,2);
+    sun.position.set(-1,.49,-.63);
+    this.scene.add(sun,new T.HemisphereLight(0xeaf6ff,0x968476,1.6));
     this.cam = new T.PerspectiveCamera(64, 1, 0.038, 480);
     this.reflected = new T.PerspectiveCamera();
     this.rt = new T.WebGLRenderTarget(640, 384, { depthBuffer: true });
@@ -87,6 +91,7 @@ export class Wilderness {
   }
   setRegion(r) {
     this.region = r;
+    this.monuments = monuments(this.scene,r,this.monuments);
     this.u.origin.value.set(r.x, r.z);
     const { n, x, z, size, heights: h } = r;
     const geo = new T.PlaneGeometry(size, size, n - 1, n - 1);
@@ -103,6 +108,7 @@ export class Wilderness {
       biome[k * 4 + 3] = r.ao[k];
       depth[k] = clamp((-h[k] / 12) * 255, 0, 255);
     }
+    geo.setAttribute('discharge', new T.BufferAttribute(r.river,1));
     geo.setAttribute('biome', new T.BufferAttribute(biome, 4));
     geo.computeVertexNormals();
     this.land.geometry.dispose();
@@ -141,6 +147,7 @@ export class Wilderness {
         const h = this.region.get(px, pz);
         if (h < 0.31 || h > 5.4) continue;
         const k = Math.round((pz - this.region.z) / step) * n + Math.round((px - this.region.x) / step);
+        if(this.region.river[k]>.12) continue;
         const forest =
           noise(px * 0.37, pz * 0.37) * 0.29 +
           noise(px * 0.137, pz * 0.137) * 0.24 +

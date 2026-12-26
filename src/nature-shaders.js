@@ -47,11 +47,13 @@ void main(){gl_FragColor=vec4(sky(normalize(ray)),1.);}
 `;
 export const landVS = /*glsl*/ `
 attribute vec4 biome;
+attribute float discharge;
 varying vec3 pos,nor;
 varying vec4 nature;
+varying float runoff;
 void main(){
  pos=position;
- nature=biome;nor=normal;
+ runoff=discharge;nature=biome;nor=normal;
  gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
 }`;
 export const landFS =
@@ -59,6 +61,7 @@ export const landFS =
   /*glsl*/ `
 varying vec3 pos,nor;
 varying vec4 nature;
+varying float runoff;
 void main(){
   if(pos.y<0.)discard;
   vec3 n=normalize(nor);
@@ -92,6 +95,9 @@ void main(){
   col=mix(col,vec3(.82,.728,.53)+variation*.28,(1.-smoothstep(.035,.33,pos.y+variation*.19))*smoothstep(.62,.94,slope)*(1.-freeze));
   col=mix(col,vec3(.836,.892,.947)+channel*.60+variation*.084,snow);
   float light=max(0.,dot(normalize(n+vec3(channel,.0,-channel*.5)),sun));
+  float stream=smoothstep(.13,.35,runoff);
+  vec3 waterTint=mix(vec3(.026,.25,.29),vec3(.66,.84,.91),smoothstep(.55,.91,freeze));
+  col=mix(col,waterTint+vec3(.055*sin(pos.x*12.+pos.z*9.+time*2.)),stream);
   float direct=light*nature.b;
   vec3 ambient=vec3(.415,.542,.69)*(.81+.27*n.y);
   col*=(ambient+direct*vec3(.975,.829,.641))*(.09+.91*nature.a);

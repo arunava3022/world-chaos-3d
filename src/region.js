@@ -1,3 +1,4 @@
+import { drain } from './rivers.js';
 import * as T from 'three';
 import { frameAt, EARTH } from './geography.js';
 const { clamp, lerp, smoothstep } = T.MathUtils;
@@ -68,6 +69,7 @@ export class Region {
     this.shadow = new Float32Array(n * n);
     this.ao = new Float32Array(n * n);
     this.generate();
+    drain(this);
     this.shadows();
   }
   generate() {
@@ -102,16 +104,16 @@ export class Region {
           8,
           10 + noise(tx * 0.019, tz * 0.019) * 5 + noise(tx * 0.055, tz * 0.055) * 1.7,
         );
-        // A flooded suture where the two plates are equally deep. Width varies
-        // along the fault. Existing ocean cells always remain below sea level.
+        // Shallow contact forms a strait. Deep convergence closes it.
+        const compression = smoothstep(d.overlap, 32, 105);
         const channel = d.seam - width + Math.max(0, 16 - d.overlap) * 0.45;
-        shore[k] = Math.min(75, d.depth, channel);
+        shore[k] = Math.min(75, d.depth, channel + 48 * compression);
         if (d.depth <= 0) shore[k] = Math.max(-60, d.depth);
-        tect[k] = belt;
+        tect[k] = belt * (1 + .5 * compression);
         uplift[k] = Math.min(18, d.height * 22);
         rugged[k] = clamp(d.rough * 1.22 + d.gradient * 0.28, 0, 1);
         wet[k] = clamp(0.2 + d.green * 0.92 - 0.18 * d.height + 0.18 * belt, 0, 1);
-        snow[k] = smoothstep(Math.abs(p.y), 0.88, 0.99);
+        snow[k] = smoothstep(Math.abs(p.y), 0.70, 0.985);
       }
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++) {

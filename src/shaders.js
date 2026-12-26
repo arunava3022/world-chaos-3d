@@ -119,7 +119,7 @@ void main(){
                 float peak=texture2D(detail,coords(toOcean*N)*vec2(36.,18.)).r;
                 vec3 stone=mix(vec3(.264,.254,.216),vec3(.98,1.,1.),smoothstep(.32,.82,peak));
                 color=mix(color,stone*(.21+day*.88),stress*.94);
-                color=mix(color,vec3(.015,.26,.46)*(.32+.68*day),stress*(1.-smoothstep(width,18.,seam)));
+                color=mix(color,vec3(.015,.26,.46)*(.32+.68*day),stress*(1.-smoothstep(width,18.,seam))*(1.-smoothstep(32.,105.,min(localDepth,foreignDepth))));
               }
             }
             if(highlight>.0){
