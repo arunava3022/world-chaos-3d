@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#03060c">
+  <title>WORLD CHAOS 3D</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="menu">
+  <div id="space"></div>
+  <canvas id="planet" aria-label="3D Earth. Drag to orbit. In the editor, drag a continent to move it."></canvas>
+  <div id="flare"></div>
+  <div id="shade"></div>
+  <div id="dive"></div>
+
+  <header>
+    <svg class="brand menu" viewBox="0 0 68 54" fill="currentColor" aria-hidden="true">
+      <g transform="rotate(-29 34 27)">
+        <path d="M12 23A22.4 22.4 0 0 1 55.8 22H44L34 12 23 23ZM12 32H23L34 43 45 32H56A22.5 22.5 0 0 1 12 32Z"/>
+        <path d="m25 23 9-9 9 9Zm0 9h18l-9 9ZM0 29l13-4h55l-13 5H0Z"/>
+      </g>
+    </svg>
+    <div class="edit row">
+      <button class="square" data-action="menu" data-icon="back" title="Main menu"></button>
+      <h2>World editor</h2>
+    </div>
+    <div class="explore row terrainActions">
+      <button class="secondary" data-action="edit" data-icon="back">Editor</button>
+      <button class="secondary" data-action="map" data-icon="map" title="Terrain map and Google Maps"><span>Map</span></button>
+      <button class="secondary" data-action="orbit" data-icon="globe" title="View from orbit"><span>Orbit</span></button>
+    </div>
+    <div class="row right">
+      <div class="edit row edit-actions">
+        <button data-action="undo" data-icon="undo" class="square" title="Undo (Ctrl + Z)"></button>
+        <button data-action="redo" data-icon="redo" class="square" title="Redo (Ctrl + Y)"></button>
+        <button data-action="reset" data-icon="reset" class="square" title="Reset Earth"></button>
+        <button data-action="save" data-icon="save" class="secondary" title="Save world"><span>Save world</span></button>
+        <button data-action="enter" data-icon="play" class="primary" title="Enter world"><span>Enter world</span></button>
+      </div>
+      <button data-action="sound" data-icon="sound" class="square menu" title="Mute sound"></button>
+      <button data-action="fullscreen" data-icon="full" class="square desktop" title="Fullscreen"></button>
+      <button data-action="settings" data-icon="settings" class="square" title="Settings"></button>
+    </div>
+  </header>
+
+  <main class="menu">
+    <div class="eyebrow"><i></i><i></i><i></i>Planetary sandbox</div>
+    <h1>
+      <span class="sr-only">World Chaos 3D</span>
+      <svg viewBox="0 0 679 208" role="img" aria-label="World Chaos 3D" preserveAspectRatio="xMinYMid meet">
+        <defs>
+          <linearGradient id="metal" x2="0" y2="1">
+            <stop stop-color="#fff"/><stop offset=".6" stop-color="#f3f6fb"/><stop offset="1" stop-color="#b9c6d6"/>
+          </linearGradient>
+          <linearGradient id="fire" x2="0" y2="1"><stop stop-color="#ff902c"/><stop offset="1" stop-color="#ff510c"/></linearGradient>
+          <path id="o" d="M18 0H88L105 17V79L88 96H17L0 79V18ZM30 23 26 27V69L30 73H75L79 69V27L75 23Z"/>
+        </defs>
+        <g fill-rule="evenodd" fill="url(#metal)">
+          <path d="M0 0H27L40 61 55 10H80L95 61 108 0H134L109 96H82L67 51 52 96H25Z"/>
+          <use href="#o" x="139"/>
+          <path transform="translate(254)" d="M0 0H87L104 17V52L87 69H83L107 96H75L51 68H26V96H0ZM26 22V47H74L78 43V26L74 22Z"/>
+          <path d="M371 0H398V73H456V96H371Z"/>
+          <path transform="translate(465)" d="M0 0H82L105 23V73L82 96H0ZM26 23V73H69L78 64V32L69 23Z"/>
+        </g>
+        <g fill-rule="evenodd" transform="translate(0 108)" fill="url(#metal)">
+          <path d="M18 0H88L105 17V34H78V27L74 23H31L27 27V69L31 73H74L78 69V62H105V79L88 96H18L1 79V17Z"/>
+          <path d="M115 0H142V36H191V0H218V96H191V60H142V96H115Z"/>
+          <path transform="translate(224)" d="M0 96 46 0H79L125 96H96L89 80H36L29 96ZM46 59H79L62.5 23Z"/>
+          <use href="#o" x="351"/>
+          <path transform="translate(465)" d="M17 0H104V22H30L26 26V34L30 38H89L106 55V79L89 96H0V74H76L80 70V62L76 58H17L0 41V17Z"/>
+        </g>
+        <g transform="translate(592 108) skewX(-9) scale(.401 .425)" fill="url(#fire)" fill-rule="evenodd">
+          <path d="M0 0H86L102 16V37L91 48L102 59V80L86 96H0V74H73L77 70V62L73 58H25V38H73L77 34V26L73 22H0Z"/>
+          <path transform="translate(114)" d="M0 0H82L105 23V73L82 96H0ZM26 23V73H69L78 64V32L69 23Z"/>
+        </g>
+      </svg>
+    </h1>
+    <nav aria-label="Main menu">
+      <button class="primary" data-action="edit" data-icon="create">Create world<span class="chevron"></span></button>
+      <button class="secondary" data-action="enter" data-icon="play">Enter world<span class="chevron"></span></button>
+      <button class="secondary" data-action="reset" data-icon="reset">Reset Earth<span class="chevron"></span></button>
+    </nav>
+  </main>
+
+  <section class="edit" id="panel" aria-label="Continent controls">
+    <div class="panelTitle"><span>Continents</span><span>07</span></div>
+    <div id="continents"></div>
+    <div class="rotate">
+      <button data-action="left" data-icon="left" title="Rotate counterclockwise (Q)"></button>
+      <button data-action="focus" data-icon="focus" title="Center selected continent">Focus</button>
+      <button data-action="right" data-icon="right" title="Rotate clockwise (E)"></button>
+    </div>
+    <div class="landingTools">
+      <button data-action="demo" title="Try a collision between Africa and South America">Try collision</button>
+      <button data-action="pin" data-icon="pin" title="Pick a landing site">Pin</button>
+    </div>
+  </section>
+  <div id="siteMarker" class="edit" hidden><span></span><b></b></div>
+  <div class="explore" id="location" hidden><div><small></small><strong></strong></div><button data-action="next" data-icon="next" title="Next landing site"></button></div>
+  <div class="edit" id="selection" aria-live="polite"></div>
+  <div class="explore" id="crosshair"></div>
+  <div class="explore" id="flight-info"><span>Altitude</span> <b id="km">637</b> KM</div>
+  <div class="explore" id="stick"><div></div></div>
+  <div class="tools">
+    <button class="explore square desktop" data-action="look" data-icon="mouse" title="Capture mouse"></button>
+    <button class="square" data-action="in" data-icon="plus" title="Zoom in"></button>
+    <button class="square" data-action="out" data-icon="minus" title="Zoom out"></button>
+  </div>
+
+  <footer>
+    <button class="text" data-action="help" data-icon="help">How to play</button>
+    <div class="hints menu">
+      <span data-icon="mouse">Drag to rotate</span><i></i><span data-icon="wheel">Scroll to zoom</span>
+    </div>
+    <div class="hints edit">
+      <span data-icon="move">Drag land to move</span><i></i><span data-icon="mouse">Drag ocean to orbit</span><i></i><span><kbd>Q</kbd><kbd>E</kbd> Rotate</span>
+    </div>
+    <div class="hints explore">
+      <span><kbd>WASD</kbd> Fly</span><i></i><span data-icon="mouse" id="look-hint">Drag to look</span><i></i><span data-icon="wheel">Altitude</span>
+    </div>
+    <div class="touch-hint"></div>
+  </footer>
+  <dialog id="modal" aria-labelledby="dialog-title">
+    <div class="dialog-head row">
+      <h2 id="dialog-title"></h2><button data-action="close" data-icon="close" class="square" title="Close"></button>
+    </div>
+    <div id="content"></div>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <div id="loading"><span></span>Loading Earth</div>
+  <script src="game.js"></script>
+</body>
+</html>

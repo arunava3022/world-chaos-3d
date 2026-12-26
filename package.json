@@ -1,0 +1,24 @@
+{
+  "name": "world-chaos-3d",
+  "version": "1.0.0",
+  "description": "An offline Three.js planetary sandbox with seven movable continents.",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "python3 -m http.server 3000 --bind 0.0.0.0",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^6.0.0",
+    "@fontsource/orbitron": "^6.0.0",
+    "@fontsource/rajdhani": "^6.0.0",
+    "@fontsource/space-grotesk": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "pngjs": "^7.0.0"
+  }
+}
