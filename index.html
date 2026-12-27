@@ -16,6 +16,7 @@
   <div id="dive"></div>
 
   <section id="survey" aria-label="Aerial explorer">
+    <canvas id="flakes" hidden aria-hidden="true"></canvas>
     <canvas id="streetNames" hidden aria-hidden="true"></canvas>
     <div class="skybar">
       <button data-action="menu" id="earthBrand" title="World Chaos 3D main menu" data-icon="globe">World Chaos <b>3D</b></button>
@@ -27,7 +28,54 @@
       <button data-action="worldview">NASA Worldview</button>
       <a id="googleEarth" title="Open this location in Google Earth in a new tab" target="_blank" rel="noopener">Google Earth ↗</a>
     </div>
+    <div id="weatherPanel">
+      <select id="climate" title="Snow and weather" aria-label="Weather effects">
+        <option value="photo">Natural light</option>
+        <option value="now">Local weather</option>
+        <option value="winter">Snowstorm</option>
+      </select>
+      <span id="forecast" role="status"></span>
+    </div>
+    <div id="driver" hidden>
+      <div id="windshield" aria-label="Drag to look around"></div>
+      <div id="roadLoad" role="status">Preparing terrain…</div>
+      <div class="driveTop">
+        <button id="leaveDrive">Exit</button>
+        <select id="leg" aria-label="Jump to a route stop"></select>
+        <button id="skipDrive">Next stop</button>
+        <button id="exploreDrive">Explore here</button>
+      </div>
+      <div id="dash">
+        <div class="driveData">
+          <div><span class="driveCap">World drive · Fictional highway</span>
+          <strong id="driveNext"></strong><small id="driveInfo"></small></div>
+          <div class="speed"><b id="driveSpeed">90</b> km/h</div>
+        </div>
+        <div class="routeBar">
+          <input type="range" id="odometer" min="0" value="0" step="1" aria-label="Position along world drive">
+          <output id="driveDistance"></output>
+        </div>
+        <div class="driveControls">
+          <button id="veerLeft" aria-label="Steer left">‹</button>
+          <button id="veerRight" aria-label="Steer right">›</button>
+          <button id="halt">Pause</button>
+          <select id="pace" aria-label="Cruise speed">
+            <option value="45">45 km/h</option><option value="90" selected>90 km/h</option>
+            <option value="130">130 km/h</option><option value="450">5× tour</option>
+            <option value="1800">20× tour</option>
+          </select>
+          <button id="viewDrive" title="Cycle driving camera">Driver</button>
+          <span class="driveHint">W / S speed · A / D steer · C camera</span>
+        </div>
+        <div class="attribution"><span id="driveSource"></span>
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
+          <a href="https://tiles.maps.eox.at/" target="_blank" rel="noopener">EOX</a>
+          <button data-action="sources">Data credits</button>
+        </div>
+      </div>
+    </div>
     <div id="reading">
+      <button id="worldDrive" data-icon="play">World drive</button>
       <div id="routeStatus" role="status"></div>
       <div id="mapStatus" role="status"></div>
       <div class="kicker" id="province"></div>
@@ -50,8 +98,11 @@
       <button data-action="airIn" data-icon="plus" title="Zoom in"></button>
       <button data-action="airOut" data-icon="minus" title="Zoom out"></button>
     </div>
+    <div id="upgradeResult" role="status" hidden></div>
+    <input id="previousGame" type="file" accept=".html,text/html" hidden>
     <div id="sourceLine">
-      <span id="mapCredits"></span><a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>© OpenStreetMap</a><button data-action="sources">Data credits</button>
+      <button id="mapUpgrade" hidden title="Add higher-resolution maps from an earlier HTML file on your device">Import maps</button>
+      <span id="mapCredits"></span><a id="flowCredit" hidden target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a><a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>© OpenStreetMap</a><button data-action="sources">Data credits</button>
     </div>
   </section>
   <header>

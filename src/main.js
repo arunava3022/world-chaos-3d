@@ -1,5 +1,7 @@
+import { installUpgrade } from './portable.js';
 import { earthLink, setupWorldview } from './worldview.js';
-import { Survey } from './survey.js';
+import { Landscape as Survey } from './landscape.js';
+import { expedition } from './expedition.js';
 import { tours } from './imagery.js';
 import { anchored } from './terrain-features.js';
 import { places } from './places.js';
@@ -26,6 +28,7 @@ import {
 
 async function init() {
   initIcons();
+  installUpgrade();
   let firstAction;
   function queue(e) {
     const button = e.target.closest('button');
@@ -65,6 +68,7 @@ async function init() {
     const preset = tours.find((t) => Math.abs(t[2] - pos.lon) < 0.0001 && Math.abs(t[3] - pos.lat) < 0.0001);
     launch(preset ? destination(preset) : { ...geography.fromOriginal(pos), original: [pos.lon, pos.lat] });
   });
+  const drive = expedition(air, geography, renderer, settings, launch);
   let trip = 0,
     panMode = false,
     lastRead = 0;
@@ -525,6 +529,8 @@ async function init() {
         'Explore Earth',
         `
       <p>Drag to circle and tilt. Scroll, pinch or use + and − to zoom. Choose the four arrows to pan, or use WASD. Right-drag always pans. In 2D, drag to pan.</p>
+      <p><strong>World drive</strong> follows a fictional elevated highway around Earth. Choose a stop or drag the route slider. Press W to accelerate, S to brake, A and D to steer, C to change camera and Space to pause.</p>
+      <p>Mapped water follows OpenStreetMap geometry. Select Local weather for model estimates from Open-Meteo. Snowstorm simulates winter conditions. The road follows the original planet even after edits.</p>
       <p><strong>NASA Worldview</strong> shows daily true-color imagery from NASA GIBS, plus Blue Marble and 2012 city lights. Drag the satellite map and choose Explore in 3D to visit the center. Google Earth opens the original location in a separate tab.</p>
       <p><strong>Roads</strong> overlays mapped streets, bridges, dashed tunnels, rivers and place names. Choose 2D for an overhead map. In a collision zone the roads refer to the first source continent.</p>
       <p>Search Earth accepts city names, landmarks, decimal coordinates and full Google Maps, Google Earth and NASA Worldview links with coordinates. Satellite and aerial coverage varies. The Matterhorn and Midtown views include local map data and an AI ground view. Each panorama is an imagined scene from one fixed viewpoint.</p>
@@ -538,6 +544,7 @@ async function init() {
       <p>Swiss aerial imagery © <a href="https://www.swisstopo.admin.ch/" target="_blank" rel="noopener">swisstopo</a>. USGS The National Map, USGS Imagery Only. Building outlines and roof heights from <a href="https://data.cityofnewyork.us/d/5zhs-2jue" target="_blank" rel="noopener">NYC Open Data</a>. Facades and roof details are generated.</p>
       <p><a href="https://tiles.maps.eox.at/" target="_blank" rel="noopener">EOX::Maps</a> · EOxCloudless by EOX IT Services GmbH. Contains modified Copernicus Sentinel data 2016, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Imagery is shaded and projected onto terrain.</p>
       <p>Elevation from <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen Terrain Tiles and contributors</a>. Collision terrain is fictional. Coordinates show original locations. Tile providers receive requests for viewed areas.</p>
+      <p>Water geometry © OpenStreetMap contributors via VersaTiles. Current conditions from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> under CC BY 4.0. Weather and terrain requests include the viewed area. Water movement, precipitation and snow cover are rendered approximations.</p>
       <p>Satellite map imagery provided by NASA’s Global Imagery Browse Services (GIBS), part of NASA EOSDIS. Cloud cover, missing swaths and processing delays can affect daily imagery.</p>
       <p>Roads, waterways and map labels © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> under ODbL, via <a href="https://versatiles.org/" target="_blank" rel="noopener">VersaTiles</a>.</p><p>City search uses Natural Earth populated places. Ground panoramas are AI-generated interpretations of the Matterhorn and Midtown.</p><details><summary>Elevation credits</summary><p>* ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and   funded under National Science Foundation awards 1043681, 1559691, and 1542736; * Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017; * Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM)   Österreich; * Canada terrain data contains information licensed under the Open Government   Licence – Canada; * Europe terrain data produced using Copernicus data and information funded by the   European Union - EU-DEM layers; * Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration * Mexico terrain data source: INEGI, Continental relief, 2016; * New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New   Zealand and the New Zealand Government (All rights reserved); * Norway terrain data © Kartverket; * United Kingdom terrain data © Environment Agency copyright and/or database right   2015. All rights reserved; * United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data   courtesy of the U.S. Geological Survey.</p></details>`,
       ),
@@ -810,7 +817,10 @@ async function init() {
     if (!dialog.open && !$('#worldview').open) {
       elapsed += dt;
       if (descending && view.flight >= 0.93) launch(sites[siteIndex]);
-      if (air.active) {
+      const delta=Math.min(dt,.18);
+      if (!drive.active) drive.update(delta);
+      if (drive.active) drive.drive(delta);
+      else if (air.active) {
         air.draw(Math.min(dt, 0.18), view, settings);
         if (now - lastRead > 90) {
           numbers();

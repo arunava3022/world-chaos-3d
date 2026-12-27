@@ -2117,3 +2117,95 @@ body[data-mode='survey'] :is(header, footer, .tools, #shade, #crosshair, #flare,
     max-width: 74px;
   }
 }
+
+/* Drive controls stay within the viewport even in phone landscape. */
+#survey #worldDrive {
+  padding: 0 17px;
+  min-height: 38px;
+  border-radius: 20px;
+  margin-bottom: 14px;
+  color: #0e2233;
+  background: #adf0d8;
+  box-shadow: 0 2px 12px #0003;
+}
+#survey #worldDrive:hover { background: #d7ffed }
+#survey.driving > :is(.skybar,#skySources,#earthTools,#reading,#sourceLine,#streetNames),
+#survey.inside :is(#weatherPanel,#flowCredit,#worldDrive) { display:none }
+#survey.driving { backdrop-filter:none; background:linear-gradient(180deg,#03152553,transparent 22%,transparent 66%,#02111c93) }
+#flakes,#windshield { position: absolute; inset:0; width:100%; height:100%; pointer-events:none }
+#windshield { pointer-events:auto; cursor:grab; touch-action:none }
+#windshield:active { cursor:grabbing }
+#weatherPanel {
+  position:absolute; top:calc(var(--pad) + 54px); right:var(--pad);
+  display:grid; justify-items:end; gap:5px; z-index:2;
+}
+#survey select,#driver input { pointer-events:auto; cursor:pointer; touch-action:pan-y }
+#survey #driver button,#survey select {
+  font:13px Space,Arial,sans-serif; letter-spacing:0; text-transform:none;
+  background:#0b1c2ee8; color:white; border:1px solid #ffffff40; padding:0 13px;
+  height:38px; border-radius:25px;
+}
+#survey select { padding:0 9px }
+#forecast:not(:empty),#roadLoad {
+  font:12px Space,Arial,sans-serif; background:#0b1c2edb; padding:6px 10px; border-radius:16px;
+}
+#roadLoad { position:absolute; top:42%; left:50%; transform:translate(-50%,-50%); padding:12px 22px }
+.driveTop { position:absolute; top:var(--pad); left:var(--pad); display:flex; gap:7px; align-items:center }
+#driver #leg { max-width:28vw }
+#dash {
+  position:absolute; bottom:var(--pad); left:var(--pad);
+  width:min(690px,100% - 2 * var(--pad)); border:1px solid #ffffff27;
+  padding:16px 20px 10px; background:#041421d9; backdrop-filter:blur(14px); border-radius:21px;
+}
+.driveData,.routeBar,.driveControls,.attribution { display:flex; align-items:center; gap:9px }
+.driveData { justify-content:space-between }
+.driveCap { font:11px Space; color:#a4eed2; text-transform:uppercase; letter-spacing:.11em }
+#driveNext { display:block; font:21px Space,Arial,sans-serif; margin:3px 0 }
+#driveInfo,#driveDistance,.speed,.driveHint { font:11px Mono,monospace; color:#d5e2ed }
+.speed { white-space:nowrap }
+.speed b { font:34px Space,Arial,sans-serif; color:white }
+.routeBar { margin:7px 0 10px }
+#odometer { width:100%; flex:1; min-width:30px; height:20px; accent-color:#a4eed2 }
+#survey #halt { background:#adf0d8; color:#102638; min-width:75px }
+#survey #driver :is(#veerLeft,#veerRight) { font-size:24px; width:40px; touch-action:none }
+#survey #driver button:hover { border-color:#adf0d8 }
+#survey #driver button:active { background:#426775 }
+.attribution { margin-top:9px; flex-wrap:wrap; gap:4px 10px; font:10px Space; color:#c0cfde }
+.attribution a,#survey #driver .attribution button { color:inherit; text-decoration:underline; font:inherit; padding:0; height:auto; background:none; border:0 }
+@media(max-width:720px){
+  #survey #worldDrive { font-size:13px; margin-bottom:10px; min-height:34px }
+  #weatherPanel { top:calc(var(--pad) + 87px); left:var(--pad); right:auto; justify-items:start }
+  #survey #climate { font-size:12px; height:32px }
+  #survey.driving #weatherPanel { top:calc(var(--pad) + 47px) }
+  .driveTop,.driveControls { gap:4px }
+  .driveTop { right:var(--pad) }
+  #survey #driver button,#survey #driver select { font-size:11px; padding:0 7px; height:35px }
+  #driver #leg { min-width:0; max-width:none; flex:1 }
+  #dash { padding:11px }
+  .driveCap,#driveInfo,#driveDistance { font-size:9px }
+  #driveNext { font-size:16px }
+  .speed b { font-size:23px }
+  #survey #driver :is(#veerLeft,#veerRight) { width:32px }
+  #survey #driver #halt { min-width:54px }
+  .driveHint { display:none }
+  .attribution { font-size:9px; gap:5px }
+}
+@media(max-height:530px){
+  #dash { bottom:6px; padding:7px 12px; width:min(530px,100% - 2 * var(--pad)) }
+  #driveInfo,.driveHint { display:none }
+  #driveNext { font-size:15px }
+  .routeBar { margin:1px 0 4px }
+  #survey:not(.driving) #weatherPanel { top:calc(var(--pad) + 49px); left:auto; right:var(--pad) }
+  #survey:not(.driving) #worldDrive { margin-bottom:5px; min-height:30px }
+  #survey:not(.driving) #reading { bottom:27px }
+}
+
+#upgradeResult {
+  position:absolute; right:var(--pad); bottom:70px; max-width:min(90vw,350px);
+  padding:16px 19px; font:14px/1.5 Space,Arial,sans-serif; color:#fff;
+  background:#0b1c2ef7; border-radius:14px; box-shadow:0 5px 16px #0004;
+  pointer-events:auto;
+}
+#upgradeResult a { color:#adf0d8 }
+#survey #upgradeResult button { display:block; padding-top:8px; color:#ffcb9b; font-size:12px }
+#survey.driving #upgradeResult {display:none}

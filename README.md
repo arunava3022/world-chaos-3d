@@ -6,9 +6,28 @@ Explore Earth from the air, move seven continents on a WebGL globe and see what 
 
 ## Play
 
-Download [WORLD-CHAOS-3D.html](WORLD-CHAOS-3D.html) with GitHub’s **Download raw file** button and open it in a WebGL 2 browser. The Matterhorn and Midtown starter views, their AI panoramas, the globe and the simulation are included. Other aerial destinations, **NASA Worldview** and the **Roads** layer stream tiles over the internet. Tile providers receive requests for the area you view.
+Download [WORLD-CHAOS-3D.html](WORLD-CHAOS-3D.html) with GitHub’s **Download raw file** button and open it in a WebGL 2 browser. The single-file edition includes medium-resolution starter maps and fetches finer tiles when online. The Matterhorn and Midtown starter views, their AI panoramas, the globe and the simulation are included. Other aerial destinations, **NASA Worldview** and the **Roads** layer stream tiles over the internet. Tile providers receive requests for the area you view.
 
 To run from the project folder, start a static server with `python3 -m http.server 3000` and open `http://localhost:3000/`. A browser with hardware acceleration gives the best experience. Choose Low graphics in the main menu on slower devices.
+
+## Use an older HTML copy
+
+In the downloadable edition, **Import maps** accepts a previous World Chaos 3D HTML file. Choose **Save game with upgraded maps** to download a new copy if the older file includes larger compatible Alpine or Midtown terrain packs. The game reads the two data archives locally. It ignores scripts, markup and unrelated assets from the previous file. Keep the previous version until you have opened the new one. Browser saves can be tied to a particular file.
+
+## World drive
+
+Choose **World drive** in the aerial explorer. The fictional highway follows a continuous loop of approximately 90,489 km between 38 stops on the original geography. The drive starts in the Alps. Use the stop selector to jump to the Nile, Ganges, Amazon, Himalayas or Antarctic coast. The route crosses oceans on simulated viaducts. Keep **Roads** in the explorer for the separate OpenStreetMap street overlay.
+
+- Use A and D or the steering buttons to change lanes. W accelerates, S brakes, Space pauses. The vehicle follows the road automatically.
+- Drag to look around. C or the camera button cycles through Driver, Chase and Scenic. The speed menu includes accelerated travel.
+- Drag the distance slider to move along the loop. **Explore here** opens the aerial map at the current coordinates. **Exit** returns to the previous location.
+- The map loads measured elevation and satellite imagery where available and falls back to coarser global relief when local tiles are missing. The road and its supports are generated. The ocean crossings do not exist in real life.
+
+## Water, mountains and weather
+
+OpenStreetMap water areas and lines are fetched independently of the Roads switch. The water animation uses line directions where available. Surface movement and reflections are simulated. Terrain detail varies with the underlying satellite and elevation coverage. Terrain shadows follow the displayed relief. The snow shader blends the imagery with elevation, slope and aspect.
+
+Choose **Local weather** to request model estimates for the viewed area from [Open-Meteo](https://open-meteo.com/). This sends the rounded map center over the network and checks for updated conditions while traveling. **Snowstorm** simulates snowfall in any climate. Weather effects are visual estimates. The imagery and weather data can represent different dates.
 
 ## Where to start
 
@@ -80,7 +99,7 @@ A small neural network trained on real global relief predicts fine-scale roughne
 
 ## Development
 
-The compiled game and preprocessed assets are included. For development, install Node.js 22.12+ and run `npm ci`, `npm test` and `npm run build`. Building updates game.js and writes the portable HTML to the parent directory. Copy that file back here to update the standalone snapshot in this repository. The tests exercise the included data, collision behavior, streaming terrain, location lookup, tunnel clearance, volcanic terrain and animal habitats.
+The compiled game and preprocessed assets are included. For development, install Node.js 22.12+ and run `npm ci`, `npm test` and `npm run build`. Use `COMPACT=1 npm run build` to recreate the smaller downloadable edition. Building updates game.js and writes the portable HTML to the parent directory. Copy that file back here to update the standalone snapshot in this repository. The tests exercise the included data, collision behavior, streaming terrain, location lookup, tunnel clearance, volcanic terrain and animal habitats.
 
 - `src/survey.js` and `imagery.js` handle terrain, tile packs and camera movement. `streets.js` draws street data and place labels, `metropolis.js` builds Midtown `panorama.js` renders spherical views and `worldview.js` displays NASA GIBS imagery.
 - `tools/survey.py` rebuilds starter tiles with Pillow and NumPy. `tools/city.py` converts the NYC building data. `tools/places.py` builds the city index with pyshp. Run from the project root. The scripts cache source data in `../scratch`.
@@ -90,5 +109,7 @@ The compiled game and preprocessed assets are included. For development, install
 - `src/region.js` computes elevations, terrain shadows, ambient occlusion and approach framing.
 - `src/wilderness.js` and `nature-shaders.js` render terrain meshes, instanced forests, sky and moving water. Low quality uses sky reflection in place of a separate landscape reflection pass.
 - `src/atlas.js` and `coordinates.js` implement the interactive relief map and location lookup.
+
+- `src/route.js` computes the global path and road grade. `src/viaduct.js` creates the deck and piers. `src/expedition.js` runs the drive and weather effects. `src/landscape.js` renders water and terrain detail.
 
 The optional training script uses Python with Pillow, NumPy, SciPy and scikit-learn. To retrain, place the original elev_bump_4k.jpg from the WebGL Earth example in the working directory and run `python3 tools/train.py`. This replaces assets/geology.png and src/weights.json. Rebuild after retraining. See NOTICE.txt for sources and licenses.

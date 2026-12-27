@@ -33,6 +33,19 @@ Earth imagery and map data
 * The star field, fine procedural surface detail, interface art, and game logic
   were created for this project. No affiliation or endorsement is implied.
 
+World drive and local weather
+
+* World drive is a fictional highway on the original geography. The deck,
+  bridge supports, curves and route are generated. The road is not intended
+  for navigation. Its stop names refer to real places.
+* Weather data from Open-Meteo, https://open-meteo.com/, CC BY 4.0.
+  https://creativecommons.org/licenses/by/4.0/
+  Temperature, precipitation, wind and snow depth are model estimates.
+  Particle motion and the elevation of the simulated snow line are derived
+  for visual effect. The local weather option sends rounded coordinates.
+* The water layer uses the OpenStreetMap and VersaTiles sources below.
+  River motion, shore effects and glints are simulated.
+
 Aerial map, terrain, cities and ground views
 
 * Satellite viewer imagery provided by the Global Imagery Browse Services
