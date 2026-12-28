@@ -16,7 +16,7 @@ Select **1080p**, **1440p** or **4K** below the weather menu. The picker shows t
 
 **Hide controls** clears the driving view. Try **Golden hour** at the Matterhorn, **Rainfall** near Zermatt and **Scenic** over the Ganges. Snow and rain move in a 3D volume with the camera and wind. Skies, lighting and road conditions are illustrative.
 
-The web build loads the nearest regional pack as needed. The full portable build includes local imagery, elevation and OpenStreetMap data for the areas around all 38 stops, plus the Songhua basin in China. The smaller GitHub HTML includes starter layers for the Matterhorn, Zermatt, Varanasi, Kolkata and Manaus. Between stops, high detail can require a connection. Forests are generated inside mapped woodland areas at medium and high quality. Individual tree locations and heights are approximate.
+The web build loads the nearest regional pack as needed. The full portable build includes local imagery, elevation and OpenStreetMap data for the areas around all 38 stops, plus the Songhua basin in China. The smaller GitHub HTML includes starter layers for the Matterhorn and Zermatt, plus all eight river packs. Between stops, high detail can require a connection. Forests are generated inside mapped woodland areas at medium and high quality. Individual tree locations and heights are approximate.
 
 ## Use an older HTML copy
 

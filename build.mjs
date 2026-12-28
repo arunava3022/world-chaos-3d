@@ -67,12 +67,14 @@ for (const file of readdirSync('assets')) {
 // The web edition streams one region at a time. The portable build embeds
 // each pack individually so only the active one needs to be decoded.
 {
-  const starter=new Set(['0.dat','1.dat','10.dat','12.dat','31.dat']);
+  // Preserve the complete bank geometry, DEM and imagery at all eight river views.
+  const riverPacks=new Set(['4.dat','10.dat','12.dat','31.dat','33.dat','36.dat','37.dat','38.dat']);
+  const starter=new Set(['0.dat','1.dat',...riverPacks]);
   for(const file of readdirSync('assets/regions')){
     if(process.env.COMPACT==='1'&&!starter.has(file))continue;
     if(!file.endsWith('.dat'))continue;
     const data=readFileSync('assets/regions/'+file);
-    const bytes=process.env.COMPACT==='1'?Buffer.from(compactPack(data,parseInt(file))):data;
+    const bytes=process.env.COMPACT==='1'&&!riverPacks.has(file)?Buffer.from(compactPack(data,parseInt(file))):data;
     assets['regions/'+file]='data:application/octet-stream;base64,'+bytes.toString('base64');
   }
 }
