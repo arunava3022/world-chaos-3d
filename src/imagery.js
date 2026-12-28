@@ -46,7 +46,7 @@ export async function data(name) {
   if (!response.ok) throw Error('Map pack unavailable');
   return response.arrayBuffer();
 }
-async function archive(name) {
+export async function archive(name) {
   if (!stores.has(name) && stores.size>=5) stores.delete(stores.keys().next().value);
   if (!stores.has(name))
     stores.set(

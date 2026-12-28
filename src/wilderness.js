@@ -331,8 +331,8 @@ export class Wilderness {
     this.ash(this.u.time.value, p);
     this.fauna(this.u.time.value, p);
     const ease = 1 - smoothstep(this.timer, 0, 1.55);
-    cam.position.set(p.x, p.y + ease * 50, p.z);
-    cam.rotation.set(lerp(p.pitch, -1.04, ease), -p.yaw, 0, 'YXZ');
+    cam.position.set(p.x, p.y + ease * 63, p.z);
+    cam.rotation.set(lerp(p.pitch, -1.12, ease), -p.yaw, 0, 'YXZ');
     cam.aspect = innerWidth / innerHeight;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();

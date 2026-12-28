@@ -7,7 +7,7 @@ function generator(seed){
   return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
 }
 let sheets;
-function foliage(){
+export function foliage(){
   if(sheets)return sheets;
   const canvas=document.createElement('canvas');
   canvas.width=1536;canvas.height=512;

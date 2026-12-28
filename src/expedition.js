@@ -131,7 +131,6 @@ export function expedition(air,geo,renderer,settings,launch){
     const minimized=root.classList.toggle('cinema');
     byId('reduceHud').textContent=minimized?'Show controls':'Hide controls';
   };
-  byId('worldDrive').onclick=start;
   byId('leaveDrive').onclick=()=>exit(false);
   byId('exploreDrive').onclick=()=>exit(true);
   selector.onchange=()=>{jump(milestones[+selector.value]);selector.blur();};

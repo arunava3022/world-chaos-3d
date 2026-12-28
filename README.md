@@ -10,7 +10,7 @@ Download [WORLD-CHAOS-3D.html](WORLD-CHAOS-3D.html) with GitHub’s **Download r
 
 To run from the project folder, start a static server with `python3 -m http.server 3000` and open `http://localhost:3000/`. A browser with hardware acceleration gives the best experience. Choose Low graphics in the main menu on slower devices.
 
-The game opens at the globe menu. **Explore Earth** opens the aerial explorer, **Create world** opens the continent editor and **Enter world** visits your current planet. **Simulation** opens the terrain with local drives, animals and volcanoes where available. **World drive** starts the highway directly. The web edition also accepts `?view=earth` or `?view=drive` to open those modes directly.
+The game opens at the globe menu. **Explore Earth** opens the aerial explorer, **Create world** opens the continent editor and **Enter world** visits your current planet. **Simulation** opens the terrain with local drives, animals and volcanoes where available. **World drive** seats you in a car on mapped streets. Direct links are `?view=enter` for the descent, `?view=earth` for the aerial map, `?view=drive` for manual driving and `?view=highway` for the guided highway.
 
 ## Resolution and scenery
 
@@ -18,7 +18,7 @@ Select **1080p**, **1440p** or **4K** in **Settings** or below the weather menu.
 
 **Hide controls** clears the driving view. Try **Golden hour** at the Matterhorn, **Rainfall** near Zermatt and **Scenic** over the Ganges. Snow and rain move in a 3D volume with the camera and wind. Skies, lighting and road conditions are illustrative.
 
-The web build loads the nearest regional pack as needed. The full portable build includes local imagery, elevation and OpenStreetMap data for the areas around all 38 stops, plus the Songhua basin in China. The smaller GitHub HTML includes starter layers for the Matterhorn and Zermatt, plus all eight river packs. Between stops, high detail can require a connection. Forests are generated inside mapped woodland areas at medium and high quality. Individual tree locations and heights are approximate.
+The web build loads the nearest regional pack as needed. The full portable build includes local imagery, elevation and OpenStreetMap data for the areas around all 38 stops, plus the Songhua basin in China. The smaller GitHub HTML includes starter layers for the Matterhorn and Zermatt, plus all eight river packs. Both downloadable builds include all 33 street windows. Between stops, high detail can require a connection. Forests are generated inside mapped woodland areas at medium and high quality. Individual tree locations and heights are approximate.
 
 ## Use an older HTML copy
 
@@ -26,7 +26,15 @@ In the downloadable edition, **Import maps** accepts a previous World Chaos 3D H
 
 ## World drive
 
-Choose **World drive** in the main menu or aerial explorer. The fictional highway follows a continuous loop of approximately 90,489 km between 38 stops on the original geography. The drive starts in the Alps. Use the stop selector to jump to the Nile, Ganges, Amazon, Himalayas or Antarctic coast. The route crosses oceans on simulated viaducts. Keep **Roads** in the explorer for the separate OpenStreetMap street overlay.
+Choose **World drive** at the main menu to start on Westminster Bridge in London. Choose **Drive here** from the aerial view or **Drive** after landing to find a road near that location on the original Earth. Use the place selector for 33 starter areas. New streets load from OpenStreetMap via VersaTiles as you drive beyond the bundled data. This sends tile coordinates to the provider and requires internet access. Coverage varies. A location without nearby roads may require choosing another starting point.
+
+- W or ↑ accelerates. S or ↓ brakes, then reverses. A and D or the left and right arrows turn the wheel. Touch controls work together. Slow down for bends. The car stops at the edge of the drivable road network.
+- R realigns with the nearest street. C switches between cockpit and overhead views, Space pauses and Escape exits. Drag the windshield to look around.
+- The minimap rotates with the car. Street centerlines, waterways and available footprints use OpenStreetMap data. Street width, grade, building heights, architecture, vegetation, tunnel interiors and the clock tower are approximations. Local streets are level, with measured distant relief where available. Traffic rules, one-way travel and exact grade separation are not modeled. This game is unsuitable for navigation.
+
+### Highway tour
+
+Choose **Highway tour** inside World drive. The fictional highway follows a continuous loop of approximately 90,489 km between 38 stops on the original geography. The drive starts in the Alps. Use the stop selector to jump to the Nile, Ganges, Amazon, Himalayas or Antarctic coast. The route crosses oceans on simulated viaducts. Keep **Roads** in the explorer for the separate OpenStreetMap street overlay.
 
 - Use A and D or the steering buttons to change lanes. W accelerates, S brakes, Space pauses. The vehicle follows the road automatically.
 - Drag to look around. C or the camera button cycles through Driver, Chase and Scenic. The speed menu includes accelerated travel.
@@ -52,8 +60,8 @@ Choose **Local weather** to request model estimates for the viewed area from [Op
 - **NASA Worldview** opens a satellite map centered on your location. Choose a date for daily NOAA-20 VIIRS or Aqua MODIS imagery. The date starts three days back to allow for processing. Blue Marble and the 2012 city lights are fixed composites. Drag or zoom the map and choose **Explore in 3D** to fly to the center. Daily imagery can show clouds or gaps in orbital coverage.
 - **Google Earth ↗** opens Google Earth in a new tab at the same coordinates on the original planet. **Worldview ↗** opens NASA’s full viewer. Both require an internet connection.
 - Choose **Roads** to show real roads, bridges, dashed tunnels, waterways and place names. Choose **2D** for an overhead view. Map details depend on OpenStreetMap coverage. The overlay follows the first source region at a collision.
-- Choose **World editor → Try collision → Enter world** to bring South America and Africa together. Choose **Simulation** to explore that new terrain. **Wildlife** shows giraffes and macaws meeting, **Volcano** visits the crater and **Drive** follows a generated mountain pass. Use **Aerial** to return to the map.
-- The globe logo opens the main menu. **Orbit** returns to the globe, where you can aim the crosshair and select **Dive**.
+- Choose **World editor → Try collision → Enter world** to bring South America and Africa together. The descent lands directly in the new terrain. **Wildlife** shows giraffes and macaws meeting, **Volcano** visits the crater and **Scenic ride** follows a generated mountain pass. Use **Aerial** to return to the map.
+- The Main menu button leaves the aerial view. **Orbit** returns to the globe, where you can aim the crosshair and select **Dive**.
 
 ## Map coverage
 
@@ -83,7 +91,7 @@ The **Simulation** button opens the generated, playable landscape. The simulatio
 | Flight | Look around | Drag or click the mouse icon to capture the cursor. Esc releases it. |
 | Flight | Change altitude | Scroll, pinch, Space to climb, Shift to descend, + to descend or − to climb |
 | Terrain | Search for an animal, region, landmark or volcano | Places |
-| Terrain | Travel a local road | Drive, then drag to look or use Pause, Resume and Replay. W speeds up and S reverses. Choose Fly to leave the road. |
+| Terrain | Travel a local road | Scenic ride, then drag to look or use Pause, Resume and Replay. W speeds up and S reverses. Choose Fly to leave the road. |
 | Terrain | View local ecology or eruptions | Wildlife or Volcano where available. Choose Fly to return to free movement. |
 | Map | Pan or change scale | Drag, use + and − or choose Recenter. Tap labels to start a trip. Side streets and buildings appear as you zoom in. |
 | Terrain | Visit another collision or coast | Arrow by the landing name |
@@ -129,3 +137,5 @@ The compiled game and preprocessed assets are included. For development, install
 - `src/route.js` computes the global path and road grade. `src/viaduct.js` creates the deck and piers. `src/expedition.js` runs the drive and weather effects. `src/landscape.js` renders water and terrain detail.
 
 The optional training script uses Python with Pillow, NumPy, SciPy and scikit-learn. To retrain, place the original elev_bump_4k.jpg from the WebGL Earth example in the working directory and run `python3 tools/train.py`. This replaces assets/geology.png and src/weights.json. Rebuild after retraining. See NOTICE.txt for sources and licenses.
+
+The driving street windows can be rebuilt using `python tools/streetpacks.py`. The script skips existing packs. See NOTICE.txt for the data license and archive format.

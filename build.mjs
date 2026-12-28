@@ -78,6 +78,10 @@ for (const file of readdirSync('assets')) {
     assets['regions/'+file]='data:application/octet-stream;base64,'+bytes.toString('base64');
   }
 }
+for(const file of readdirSync('assets/streets')){
+  if(!file.endsWith('.dat'))continue;
+  assets['streets/'+file]='data:application/octet-stream;base64,'+readFileSync('assets/streets/'+file).toString('base64');
+}
 const read = (file) => readFileSync(file, 'utf8');
 const css = read('style.css').replace(
   /url\(["']?assets\/([^"')]+)["']?\)/g,

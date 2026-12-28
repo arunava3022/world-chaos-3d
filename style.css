@@ -2268,3 +2268,68 @@ nav .shortcuts button { padding:0 4px; justify-content:center; font-size:clamp(1
   .setting.resolution { flex-wrap:wrap }
   .setting.resolution button { padding:0 7px }
 }
+
+/* The instruments and windshield stay sharp at any drawing-buffer scale. */
+body[data-mode='motor'] > :not(#cockpit,#planet,#space,script,#mapBackup) {display:none!important}
+#cockpit {position:fixed; inset:0; z-index:10; font:14px Space,Arial,sans-serif; --gap:clamp(12px,2.8vw,36px)}
+#streetGlass,.interior,.windframe {position:absolute;inset:0;width:100%;height:100%}
+#streetGlass {cursor:grab;touch-action:none}
+#streetGlass:active {cursor:grabbing}
+.interior {pointer-events:none;overflow:hidden}
+.overhead .interior {display:none}
+.instrument {position:absolute;left:42%;top:69%;width:min(47vw,52vh);aspect-ratio:1;transform:translateX(-50%);font-size:min(4.7vw,5.2vh)}
+#rim {width:100%;position:absolute;inset:0;filter:drop-shadow(0 6px 5px #000a)}
+.dial {position:absolute;top:14%;left:18%;width:64%;height:34%;border:.15em solid #282e34;border-radius:48% 48% 13% 13%;box-shadow:0 -5px 0 #56585c,0 -15px 18px #0007,inset 0 9px 12px black;background:radial-gradient(ellipse at bottom,#193646,#04090f 74%);display:flex;align-items:center;justify-content:center;gap:.23em}
+.dial b {font:1.33em Raj;line-height:1;color:white}
+.dial small,.dial span {font:.27em Mono,monospace;color:#afdef0}
+.dial span {border:1px solid #ff9854;color:#ff9854;padding:.16em .36em;border-radius:4px}
+#motorBar,#motorTools,#pedals {position:absolute;display:flex;gap:6px}
+#motorBar {left:var(--gap);top:var(--gap);max-width:calc(100% - 2 * var(--gap));flex-wrap:wrap}
+#cockpit :is(button,select) {border-radius:22px; background:#0b1824e8;color:white;border:1px solid #ffffff40;font:13px Space,Arial,sans-serif;height:39px;padding:0 14px;cursor:pointer;letter-spacing:0;text-transform:none;box-shadow:0 2px 9px #020a1426}
+#cockpit #streetPlace,#cockpit [data-pedal=gas] {background:#b2f0dc;color:#09202c}
+#cockpit button:hover {border-color:#fff}
+#cockpit button:active {background:#b5592c}
+#motorTools {bottom:15%;right:var(--gap)}
+#navUnit {position:absolute;right:var(--gap);top:var(--gap);width:clamp(146px,15vw,218px);pointer-events:none;background:#0d1925ed;border:1px solid #ffffff50;border-radius:18px;overflow:hidden;box-shadow:0 4px 16px #0004}
+#navUnit div {padding:10px 12px}
+#streetRadar {width:100%;height:clamp(105px,16vh,170px);object-fit:cover}
+#streetName {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#streetCoord {font:10px Mono,monospace;color:#acd2e2}
+#streetStatus {position:absolute;top:58%;left:50%;transform:translateX(-50%);text-align:center;border-radius:18px;background:#09131eea;padding:10px 18px;pointer-events:none}
+#motorHelp,#streetCredit {position:absolute;bottom:14px;font:11px Space;color:#eef6ff;text-shadow:0 1px 3px #000}
+#motorHelp {left:var(--gap);background:#08111bd9;padding:6px 10px;border-radius:12px}
+#streetCredit {right:var(--gap)}
+#pedals {left:var(--gap);right:var(--gap);bottom:5%;pointer-events:none}
+#cockpit #pedals button {height:46px;min-width:54px;touch-action:none;pointer-events:auto;border-radius:12px}
+#cockpit #pedals button:nth-child(-n+2) {font:32px Space;line-height:1}
+#pedals button:nth-child(3) {margin-left:auto}
+@media(max-width:960px),(max-height:630px){
+ #motorHelp {display:none}
+ #cockpit :is(button,select) {height:32px;padding:0 9px;font-size:11px}
+ #cockpit #pedals button {min-width:42px;height:38px}
+ #motorTools {bottom:calc(5% + 45px)}
+ #motorBar {max-width:calc(100% - 176px - var(--gap))}
+ #streetCredit {font-size:9px;bottom:5px}
+ #navUnit {width:140px}
+ #navUnit div {padding:5px 8px;font-size:12px}
+ #streetCoord {font-size:8px}
+}
+@media(max-width:590px){
+ #navUnit {width:111px}
+ #motorBar {max-width:calc(100% - 130px - var(--gap));gap:4px}
+ #streetRadar {height:98px}
+ #streetPlace {max-width:130px}
+ #streetCoord {display:none}
+ #motorTools {bottom:26%;right:12px;flex-direction:column;gap:4px}
+ #cockpit #motorTools button {height:29px;font-size:10px}
+ .instrument {width:68vw;left:50%;font-size:6.8vw;top:71%}
+ .windframe {width:130%;left:-15%}
+ #streetStatus {width:75%;top:52%}
+ #pedals {bottom:4%}
+}
+#trips {max-width:calc(100vw - 2 * var(--gutter));flex-wrap:wrap}
+@media (max-height:529px) and (orientation:landscape){
+  #flight-info {top:auto;bottom:12px;left:50%;height:28px}
+  #trips {max-width:57vw;justify-content:flex-end}
+  #location {max-width:36vw}
+}

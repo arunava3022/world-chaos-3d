@@ -1,3 +1,4 @@
+import { motor } from './motor.js';
 import { recovery } from './recovery.js';
 import { rivers, riverId, requestedRiver } from './river-view.js';
 import { installUpgrade } from './portable.js';
@@ -102,6 +103,15 @@ async function init() {
     launch(preset ? destination(preset) : { ...geography.fromOriginal(pos), original: [pos.lon, pos.lat] });
   });
   const drive = expedition(air, geography, renderer, settings, launch);
+  const car=motor(renderer,settings,()=>drive.start(),([lon,lat])=>{
+    launch({...geography.fromOriginal({lon,lat}),original:[lon,lat]});
+  });
+  function localDrive(){
+    // The terrain approach camera starts 38 km away from its destination.
+    // Drive at the chosen landing site, on its original map coordinates.
+    car.start(angles(geography.origin(world.site,world.site.ids[0]??-1)));
+  }
+  $('#worldDrive').onclick=()=>car.start(air.f.coords(air.x,air.z));
   activeMap=()=>drive.map||(air.active?air:null);
   canvas.addEventListener('webglcontextrestored',()=>{
     // Three.js rebuilds its GL state before this handler. Re-upload buffers
@@ -246,7 +256,7 @@ async function init() {
     btn('pauseRide').textContent = ride?.s >= 30 ? 'Replay' : ride?.paused ? 'Resume' : 'Pause';
     btn('free').hidden = !focus;
     for (const name of ['wild', 'lava']) btn(name).setAttribute('aria-pressed', name === focus);
-    $('#trips').hidden = !(route || vent || preserve);
+    $('#trips').hidden = false;
     const { site } = world;
     let tag = site.type === 'Collision' ? 'Collision zone' : site.type;
     let text = site.ids.map((i) => geography.originName(site, i)).join(' × ') || title(site);
@@ -335,7 +345,9 @@ async function init() {
         return;
       }
       const ids = geography.under(p);
-      launch({ point: p, ids, type: ids.length > 1 ? 'Collision' : 'Landing pin' });
+      sites=[{point:p,ids,type:ids.length>1?'Collision':'Landing pin'},...geography.destinations(selected)];
+      siteIndex=0;
+      groundStart();
     }
   }
   function pin() {
@@ -445,7 +457,7 @@ async function init() {
       sites = geography.destinations(selected);
       siteIndex = 0;
       aimAt(sites[0].point);
-      view.targetHeight = 0.05;
+      view.targetHeight = 0.011;
       view.tilt = 0;
       view.flight = 0;
       $('#toast').classList.remove('show');
@@ -542,7 +554,8 @@ async function init() {
   }
   const actions = {
     aerial: () => launch(destination(tours[trip])),
-    highway: () => drive.start(),
+    highway: () => car.start(),
+    localDrive,
     simulate: () => {
       mode('explore');
       groundStart();
@@ -594,7 +607,7 @@ async function init() {
         'Explore Earth',
         `
       <p>Drag to circle and tilt. Scroll, pinch or use + and − to zoom. Choose the four arrows to pan, or use WASD. Right-drag always pans. In 2D, drag to pan.</p>
-      <p><strong>World drive</strong> follows a fictional elevated highway around Earth. Choose a stop or drag the route slider. Press W to accelerate, S to brake, A and D to steer, C to change camera and Space to pause.</p>
+      <p><strong>World drive</strong> opens mapped streets. W accelerates, S brakes and reverses, A and D turn, C shows the area, R realigns and Space pauses. Choose Highway tour for the fictional highway around Earth.</p>
       <p>Use Rivers to fly to a waterway. At a plate collision the game computes drainage on the new mountain slopes. Elsewhere, mapped water follows OpenStreetMap geometry. Select Local weather for model estimates from Open-Meteo. Snowstorm simulates winter conditions. The road follows the original planet even after edits.</p>
       <p><strong>NASA Worldview</strong> shows daily true-color imagery from NASA GIBS, plus Blue Marble and 2012 city lights. Drag the satellite map and choose Explore in 3D to visit the center. Google Earth opens the original location in a separate tab.</p>
       <p><strong>Roads</strong> overlays mapped streets, bridges, dashed tunnels, rivers and place names. Choose 2D for an overhead map. In a collision zone the roads refer to the first source continent.</p>
@@ -892,7 +905,12 @@ async function init() {
           !(air.active && !air.loaded) && !(drive.active && !drive.map.loaded) &&
           view.performance.sample(dt)) view.resize(settings);
       elapsed += dt;
-      if (descending && view.flight >= 0.93) launch(sites[siteIndex]);
+      if(car.active){
+        car.draw(Math.min(dt,.12));
+        return;
+      }
+      // Enter and Dive stay on the player's transformed planet.
+      if (descending && view.flight >= 1) groundStart();
       const delta=Math.min(dt,.18);
       if (!drive.active) drive.update(delta);
       if (drive.active) drive.drive(delta);
@@ -906,10 +924,10 @@ async function init() {
         world.fly(Math.min(0.22, dt), view, settings);
         refreshTrip();
         world.render();
-        km.textContent = world.pose.y.toFixed(2);
+        km.textContent = world.cam.position.y.toFixed(2);
         flare.style.opacity = 0;
       } else {
-        view.update(dt, settings, !!drag);
+        view.update(descending ? Math.min(.12,dt) : dt, settings, !!drag);
         if (descending) $('#dive').style.opacity = .25 * T.MathUtils.smoothstep(view.flight, 0.68, 0.93);
         updateSite();
         planet.update(elapsed, dt, view.edit, view.flight, selected, hover, settings);
@@ -920,7 +938,7 @@ async function init() {
         flare.style.top = y - r * 0.699 + 'px';
         flare.style.opacity = Math.max(0, 1.08 - view.edit * 1.2 - view.flight);
         if (view.flying) {
-          const height = Math.round(view.height * 6371).toLocaleString('en-US');
+          const height = Math.round((view.camera.position.length()-1) * 6371).toLocaleString('en-US');
           if (km.textContent !== height) km.textContent = height;
         }
         renderer.render(scene, view.camera);
@@ -935,8 +953,10 @@ async function init() {
   $('#loading').hidden = true;
   if (firstAction) firstAction.click();
   else if (river) launch(riverSite(river));
+  else if (params.get('view')==='enter') actions.enter();
   else if (params.get('view')==='earth') actions.aerial();
-  else if (params.get('view')==='drive') drive.start();
+  else if (params.get('view')==='drive') car.start();
+  else if (params.get('view')==='highway') drive.start();
   requestAnimationFrame(frame);
 }
 init().catch((error) => {

@@ -51,7 +51,15 @@ World drive and local weather
   index of file lengths and the original osm-zoom-x-y payloads in that order.
   Forest outlines determine placement. Tree species and heights are estimates.
 
-* World drive is a fictional highway on the original geography. The deck,
+* Street driving data in assets/streets/*.dat contains OpenStreetMap
+  data © OpenStreetMap contributors via VersaTiles under ODbL 1.0.
+  https://www.openstreetmap.org/copyright and https://versatiles.org/
+  A four-byte little-endian JSON header size precedes the UTF-8 JSON
+  object mapping z/x/y to byte lengths. Extract the gzip-compressed
+  Shortbread PBF tiles in that order and decompress each separately.
+  Geometry is simplified. Road surface, building details and roadside
+  objects are simulated. The driving game is not for navigation.
+* Highway tour is a fictional highway on the original geography. The deck,
   bridge supports, curves and route are generated. The road is not intended
   for navigation. Its stop names refer to real places.
 * Weather data from Open-Meteo, https://open-meteo.com/, CC BY 4.0.
