@@ -25,8 +25,7 @@ export class View {
   }
   resize(settings) {
     const scale=renderScale(innerWidth,innerHeight,devicePixelRatio,settings.quality,settings.resolution,this.renderer.capabilities.maxTextureSize);
-    this.renderer.setPixelRatio(scale);
-    this.renderer.setSize(innerWidth,innerHeight,false);
+    this.renderer.setDrawingBufferSize(innerWidth,innerHeight,scale);
     const canvas=this.renderer.domElement;
     const picker=document.getElementById('pixels');
     picker.value=settings.resolution||'auto';

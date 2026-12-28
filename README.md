@@ -16,7 +16,7 @@ Select **1080p**, **1440p** or **4K** below the weather menu. The picker shows t
 
 **Hide controls** clears the driving view. Try **Golden hour** at the Matterhorn, **Rainfall** near Zermatt and **Scenic** over the Ganges. Snow and rain move in a 3D volume with the camera and wind. Skies, lighting and road conditions are illustrative.
 
-The web build loads the nearest regional pack as needed. The full portable build includes local imagery, elevation and OpenStreetMap data for the areas around 34 of the 38 stops. Cape Town, the Antarctic coast, Madagascar and Mumbai require a connection for regional detail. Some outer tiles in the Kilimanjaro, Singapore and Uluru packs may also stream online. The smaller GitHub HTML includes starter layers for the Matterhorn, Zermatt, Varanasi, Kolkata and Manaus. Between stops, high detail can require a connection. Forests are generated inside mapped woodland areas at medium and high quality. Individual tree locations and heights are approximate.
+The web build loads the nearest regional pack as needed. The full portable build includes local imagery, elevation and OpenStreetMap data for the areas around all 38 stops, plus the Songhua basin in China. The smaller GitHub HTML includes starter layers for the Matterhorn, Zermatt, Varanasi, Kolkata and Manaus. Between stops, high detail can require a connection. Forests are generated inside mapped woodland areas at medium and high quality. Individual tree locations and heights are approximate.
 
 ## Use an older HTML copy
 
@@ -30,6 +30,12 @@ Choose **World drive** in the aerial explorer. The fictional highway follows a c
 - Drag to look around. C or the camera button cycles through Driver, Chase and Scenic. The speed menu includes accelerated travel.
 - Drag the distance slider to move along the loop. **Explore here** opens the aerial map at the current coordinates. **Exit** returns to the previous location.
 - The map loads measured elevation and satellite imagery where available and falls back to coarser global relief when local tiles are missing. The road and its supports are generated. The ocean crossings do not exist in real life.
+
+## Rivers and graphics recovery
+
+Use **Rivers** to choose an aerial view. The web edition can open directly at `?river=ganges`, `?river=nile` or `?river=hooghly`. Add `&map=1` to open the lightweight satellite map without WebGL. Drag to pan and use + or − to zoom. A graphics interruption switches to this map until the browser restores 3D. **Reload in 3D** reloads the page with lower graphics settings. Reloading discards unsaved changes.
+
+On the original Earth, riverbanks and islands use mapped geometry. Current direction is estimated from nearby mapped lines and is a visual effect. In a collision, the game instead routes water downhill across the newly raised terrain. Closed basins trap water and tributaries grow wider as their catchment grows.
 
 ## Water, mountains and weather
 

@@ -1,12 +1,13 @@
 """Bake regional starter packs for World Drive. Run from the repository root.
 Uses the same tile coordinates and source attribution as src/imagery.js.
-Only the 38 destination windows are included. Individual tiles are reusable.
+Includes the 38 drive stops and one additional river basin.
 """
 import subprocess, os, threading, gzip
 from survey import *
 
 stops=json.loads(subprocess.check_output(['node','--input-type=module','-e',
     'import {stops,milestones,position} from "./src/route.js"; console.log(JSON.stringify(milestones.slice(0,stops.length).map(position)))']))
+stops.append(dict(lon=124.14,lat=45.9158))
 out=Path('assets/regions')
 out.mkdir(exist_ok=True)
 def keys(p,z,n,lon,lat):
@@ -16,6 +17,7 @@ def keys(p,z,n,lon,lat):
 def paths(idx,lon,lat,**_):
     p='ch' if idx<2 else 'us' if idx in [24,25,32,33] else 'eo'
     levels=[('osm',12,3),(p,12,4),('dem',12,4),('dem',10,4),(p,10,4)]
+    if idx in [4,10,12,31,36,37,38]:levels.append(('eo',13,4))
     if idx in [0,1,2,5,11,17,18,24,25,28,29]:
         levels.append(('dem',13,4))
     if p!='eo':
@@ -24,7 +26,11 @@ def paths(idx,lon,lat,**_):
     if idx==0:
         levels.extend([('dem',14,6),('ch',15,8)])
     if idx==1:levels.append(('ch',15,6))
-    return list(dict.fromkeys(k for a,z,n in levels for k in keys(a,z,n,lon,lat)))
+    items=[k for a,z,n in levels for k in keys(a,z,n,lon,lat)]
+    if idx==38:
+        for source,z,n in [("eo",13,4),("osm",12,3),("dem",12,4),("eo",12,4)]:
+            items.extend(keys(source,z,n,124.0324,45.8946))
+    return list(dict.fromkeys(items))
 def load(key):
     f=cache/key
     if f.exists():return True

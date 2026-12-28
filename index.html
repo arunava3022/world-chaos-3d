@@ -25,6 +25,7 @@
       <button data-action="edit" data-icon="create" id="earthBuild">World editor</button>
     </div>
     <div id="skySources">
+      <select id="riverMenu" aria-label="Explore rivers"><option value="">Rivers</option></select>
       <button data-action="worldview">NASA Worldview</button>
       <a id="googleEarth" title="Open this location in Google Earth in a new tab" target="_blank" rel="noopener">Google Earth ↗</a>
     </div>
@@ -272,7 +273,18 @@
     </div>
   </dialog>
   <div id="toast" role="status"></div>
-  <div id="loading"><span></span>Loading Earth</div>
+  <section id="mapBackup" hidden aria-label="Satellite map">
+    <canvas id="backupSurface" aria-label="Drag the map to pan"></canvas>
+    <div class="backupTop"><strong>World Chaos · 2D</strong>
+      <select id="backupPlaces" aria-label="View river"></select>
+      <button id="retry3D">Reload in 3D</button></div>
+    <div class="backupBottom"><span id="backupStatus" role="status"></span>
+      <button id="backupOut" aria-label="Zoom out">−</button>
+      <button id="backupIn" aria-label="Zoom in">+</button></div>
+    <small>© OpenStreetMap · EOX · NASA · USGS · swisstopo</small>
+  </section>
+  <div id="loading"><span></span><strong id="loadMessage">Loading Earth…</strong>
+    <a href="?map=1&amp;river=ganges" id="quickMap">Open 2D river map</a></div>
   <script src="game.js"></script>
 </body>
 </html>

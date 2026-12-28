@@ -1,3 +1,5 @@
+import { recovery } from './recovery.js';
+import { rivers, riverId, requestedRiver } from './river-view.js';
 import { installUpgrade } from './portable.js';
 import { earthLink, setupWorldview } from './worldview.js';
 import { Landscape as Survey } from './landscape.js';
@@ -26,15 +28,23 @@ import {
   clickSound,
 } from './ui.js';
 
+const backup=recovery();
+const params=new URLSearchParams(location.search);
 async function init() {
+  if(params.get('map')==='1'){
+    backup.show('Satellite map · Drag to pan');
+    return;
+  }
+  if(requestedRiver())$('#quickMap').href='?map=1&river='+riverId(requestedRiver());
   initIcons();
   installUpgrade();
   let firstAction;
   function queue(e) {
     const button = e.target.closest('button');
+    if(button?.closest('#mapBackup'))return;
     if (!button) return;
     firstAction = button;
-    $('#loading').lastChild.textContent = 'Preparing world';
+    $('#loadMessage').textContent = 'Preparing world';
   }
   document.addEventListener('click', queue);
   const canvas = $('#planet'),
@@ -43,13 +53,32 @@ async function init() {
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem('world-chaos/options')));
   } catch {}
+  if(params.get('safe')==='1')Object.assign(settings,{quality:'low',resolution:'auto'});
   const scene = new T.Scene();
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: settings.quality === "high",
+    // UHD already uses a large drawing buffer. Avoid a second multisampled
+    // color/depth allocation, especially on integrated graphics.
+    antialias: false,
     alpha: true,
     powerPreference: 'high-performance',
   });
+  let activeMap=()=>null;
+  let failed=false;
+  const recover=message=>{
+    if(failed)return;
+    failed=true;
+    backup.show(message,activeMap());
+  };
+  canvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();
+    recover('3D interrupted · Satellite map');
+  });
+  renderer.debug.onShaderError=(gl,program)=>{
+    console.error(gl.getProgramInfoLog(program));
+    recover('3D unavailable · Satellite map');
+  };
+  $('#loadMessage').textContent='Reading Earth data…';
   const [planet, data] = await Promise.all([createPlanet(scene), loadGeology()]);
   const history = new WorldHistory(planet);
   const view = new View(planet, renderer);
@@ -69,6 +98,25 @@ async function init() {
     launch(preset ? destination(preset) : { ...geography.fromOriginal(pos), original: [pos.lon, pos.lat] });
   });
   const drive = expedition(air, geography, renderer, settings, launch);
+  activeMap=()=>drive.map||(air.active?air:null);
+  canvas.addEventListener('webglcontextrestored',()=>{
+    // Three.js rebuilds its GL state before this handler. Re-upload buffers
+    // with a smaller footprint and keep the live editor and camera intact.
+    settings.resolution='auto';settings.quality='low';
+    view.resize(settings);
+    if(activeMap())activeMap().rebuild=true;
+    failed=false;
+    backup.hide();
+    toast('3D restored · Reduced graphics');
+  });
+  const picker=$('#riverMenu');
+  for(const t of rivers)picker.add(new Option(t[0],riverId(t)));
+  const riverSite=t=>({...destination(t),ids:[t[1]]});
+  picker.onchange=()=>{
+    const river=rivers.find(t=>riverId(t)===picker.value);
+    if(river)launch(riverSite(river));
+    picker.blur();
+  };
   let trip = 0,
     panMode = false,
     lastRead = 0;
@@ -94,6 +142,7 @@ async function init() {
     $('#toast').classList.remove('show');
     canvas.style.cursor = 'grab';
     if (tours.includes(site.tour)) trip = tours.indexOf(site.tour);
+    picker.value=rivers.includes(site.tour)?riverId(site.tour):'';
     const names = site.ids.map((i) => geography.originName(site, i)).join(' × ');
     $('#pointName').textContent =
       site.type === 'Map coordinates' || site.type === 'Landing pin' || site.type === 'Wilderness'
@@ -531,7 +580,7 @@ async function init() {
         `
       <p>Drag to circle and tilt. Scroll, pinch or use + and − to zoom. Choose the four arrows to pan, or use WASD. Right-drag always pans. In 2D, drag to pan.</p>
       <p><strong>World drive</strong> follows a fictional elevated highway around Earth. Choose a stop or drag the route slider. Press W to accelerate, S to brake, A and D to steer, C to change camera and Space to pause.</p>
-      <p>Mapped water follows OpenStreetMap geometry. Select Local weather for model estimates from Open-Meteo. Snowstorm simulates winter conditions. The road follows the original planet even after edits.</p>
+      <p>Use Rivers to fly to a waterway. At a plate collision the game computes drainage on the new mountain slopes. Elsewhere, mapped water follows OpenStreetMap geometry. Select Local weather for model estimates from Open-Meteo. Snowstorm simulates winter conditions. The road follows the original planet even after edits.</p>
       <p><strong>NASA Worldview</strong> shows daily true-color imagery from NASA GIBS, plus Blue Marble and 2012 city lights. Drag the satellite map and choose Explore in 3D to visit the center. Google Earth opens the original location in a separate tab.</p>
       <p><strong>Roads</strong> overlays mapped streets, bridges, dashed tunnels, rivers and place names. Choose 2D for an overhead map. In a collision zone the roads refer to the first source continent.</p>
       <p>Search Earth accepts city names, landmarks, decimal coordinates and full Google Maps, Google Earth and NASA Worldview links with coordinates. Satellite and aerial coverage varies. The Matterhorn and Midtown views include local map data and an AI ground view. Each panorama is an imagined scene from one fixed viewpoint.</p>
@@ -813,9 +862,16 @@ async function init() {
   const flare = $('#flare'),
     km = $('#km');
   function frame(now) {
+    try{render(now);}catch(error){
+      console.error(error);
+      recover('3D interrupted · Satellite map');
+    }
+    requestAnimationFrame(frame);
+  }
+  function render(now) {
     const dt = Math.min(0.65, Math.max(0, (now - last) * 0.001));
     last = now;
-    if (!dialog.open && !$('#worldview').open) {
+    if (!failed && !dialog.open && !$('#worldview').open) {
       elapsed += dt;
       if (descending && view.flight >= 0.93) launch(sites[siteIndex]);
       const delta=Math.min(dt,.18);
@@ -852,18 +908,19 @@ async function init() {
         renderer.render(scene, view.camera);
       }
     }
-    requestAnimationFrame(frame);
   }
   reflect();
   document.removeEventListener('click', queue);
-  await launch(destination(tours[0]));
-  frame(last);
+  const river=requestedRiver();
+  const loading=launch(river?riverSite(river):destination(tours[0]));
+  $('#loadMessage').textContent='Loading terrain…';
+  // Start rendering before waiting for the full set of remote tiles.
+  await Promise.race([loading,new Promise(resolve=>setTimeout(resolve,3000))]);
+  frame(performance.now());
   $('#loading').hidden = true;
   firstAction?.click();
 }
 init().catch((error) => {
   console.error(error);
-  $('#loading').innerHTML = error.message?.includes('WebGL')
-    ? 'Enable WebGL 2 to play'
-    : 'Could not load Earth. Reload to retry.';
+  backup.show('3D unavailable · Satellite map');
 });

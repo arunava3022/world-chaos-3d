@@ -54,11 +54,17 @@ const groundFS =
     if(urban>.5)c*=mix(vec3(.46,.52,.61),vec3(1.),lighting(p));
     vec2 hu=(p.xz-waterRect.xy)/waterRect.z;
     vec4 hydro=texture2D(waterways,hu);
+    // Sample coverage over two physical distances. The shallow margin hugs
+    // the actual shoreline, including sand bars and islands.
+    float footprint=max(1.,.042*float(textureSize(waterways,0).x)/waterRect.z);
+    float around=textureLod(waterways,hu,log2(footprint)).a;
     float bank=hydro.a*(1.-smoothstep(.43,.50,max(abs(hu.x-.5),abs(hu.y-.5))));
     float ocean=(1.-smoothstep(.0001,.002,p.y))*step(c.r*1.08,c.b)*step(c.r,.31);
     float water=clamp(max(bank,ocean),0.,1.);
     vec2 su=(p.xz-shadeRect.xy)/shadeRect.z;
     float occlusion=texture2D(reliefShadow,su).r*(1.-smoothstep(.38,.5,max(abs(su.x-.5),abs(su.y-.5))));
+    float shore=around*(1.-bank)*(1.-smoothstep(.43,.5,max(abs(hu.x-.5),abs(hu.y-.5))));
+    float shallow=clamp((1.-around)*1.75,0.,1.);
     if(urban<.5||water>.01){
       float cliff=smoothstep(.04,.48,angle);
       vec2 rockUV=vec2(p.x*.75+p.z*.61,p.y*1.8+p.z*.19);
@@ -83,23 +89,6 @@ const groundFS =
       frost+=.069*grain+.039*stone+.058*mineral;
       c=mix(c,frost,snow*(1.-water)*mix(.52,.91,winter));
       c*=mix(vec3(1.),vec3(.53,.64,.79),occlusion*(1.-cloudBank*.74));
-      if(water>.01){
-        vec2 current=mix(vec2(.35,-.12),hydro.rg*2.-1.,hydro.b);
-        vec2 ripple=p.xz-current*time*.00185;
-        vec2 waveA=texture2D(detail,ripple*4.4+time*vec2(.0014,.0022)).gb-.5;
-        vec2 waveB=texture2D(detail,ripple*.65-time*vec2(.0003,.00022)).gb-.5;
-        vec3 W=normalize(vec3(waveA.x*.11+waveB.y*.07,1.,waveA.y*.11+waveB.x*.07));
-        float fresnel=.06+.78*pow(1.-clamp(dot(V,W),0.,1.),4.);
-        float spec=pow(max(dot(reflect(-V,W),light),0.),146.);
-        vec3 bed=mix(vec3(.025,.14,.215),vec3(.062,.357,.349),clamp(.57*bank+.2*hydro.b+waveB.x*.35,0.,1.));
-        // Preserve sediment colour on muddy lowland rivers.
-        bed=mix(bed,c*.73,bank*.63);
-        vec3 reflection=photoSky(reflect(-V,W),time);
-        vec3 surface=mix(mix(bed,c,.18),reflection,fresnel)+vec3(1.,.93,.78)*spec*.83*(1.-cloudBank);
-        surface+=rainfall*.115*texture2D(detail,p.xz*12.+time*.047).r;
-        surface+=.075*waveA.x+.048*waveB.y+(1.-bank)*bank*.28;
-        c=mix(c,surface,water*(1.-.31*occlusion));
-      }
     }
     if(compression>.5){
       float strata=grain+.6*crags;
@@ -108,6 +97,33 @@ const groundFS =
       float snow=smoothstep(2.3,3.12,p.y-angle*.95+strata*.42);
       c=mix(c,mix(vec3(.42,.55,.69),vec3(.97,.96,.93),max(0.,sun)),snow);
     }
+    c=mix(c,c*vec3(.72,.79,.73)+vec3(.045,.072,.03),shore*.87);
+      if(water>.01){
+        vec2 direction=hydro.rg*2.-1.;
+        float channel=hydro.b*smoothstep(.14,.64,length(direction));
+        vec2 current=direction*channel*(1.-shallow*.7);
+        float speed=mix(.92,1.62,smoothstep(.01,.26,angle));
+        vec2 ripple=p.xz-current*time*.0014*speed;
+        vec2 waveA=texture2D(detail,ripple*4.4+time*vec2(.0014,.0022)).gb-.5;
+        vec2 waveB=texture2D(detail,ripple*.65-time*vec2(.0003,.00022)).gb-.5;
+        vec3 W=normalize(vec3(waveA.x*.11+waveB.y*.07,1.,waveA.y*.11+waveB.x*.07));
+        float fresnel=.06+.78*pow(1.-clamp(dot(V,W),0.,1.),4.);
+        float spec=pow(max(dot(reflect(-V,W),light),0.),146.);
+        vec3 bed=mix(vec3(.025,.14,.215),vec3(.062,.357,.349),clamp(.57*bank+.2*hydro.b+waveB.x*.35,0.,1.));
+        // Preserve sediment colour on muddy lowland rivers.
+        vec3 sediment=mix(vec3(.053,.242,.277),vec3(.19,.383,.34),channel);
+        bed=mix(bed,mix(sediment,c*.71,.51),bank);
+        bed=mix(bed,vec3(.24,.418,.374)+waveB.x*.1,shallow*bank*.8);
+        if(compression>.5)bed=mix(vec3(.045,.27,.345),vec3(.21,.51,.535),shallow);
+        vec3 reflection=photoSky(reflect(-V,W),time);
+        vec3 surface=mix(mix(bed,c,.18),reflection,fresnel)+vec3(1.,.93,.78)*spec*.83*(1.-cloudBank);
+        surface+=rainfall*.115*texture2D(detail,p.xz*12.+time*.047).r;
+        float rapids=channel*smoothstep(.002,.095,angle);
+        float foam=smoothstep(.11,.39,waveA.x+waveB.y*.48);
+        surface+=.069*waveA.x+.043*waveB.y;
+        surface=mix(surface,vec3(.83,.93,.935),foam*(rapids*.77+shallow*.18));
+        c=mix(c,surface,water*(1.-.31*occlusion));
+      }
     if(urban>.5)c=air(c,p);
     c=atmosphereLight(c,length(p-cameraPosition),clamp(.18+sun-occlusion,0.,1.));
     c=cover(c,routes,routesRect,p.xz);
@@ -157,17 +173,30 @@ function scenery(uniforms) {
 }
 
 function mountains(f, quality) {
-  const n = quality === 'city' ? 32 : quality === 'low' ? 272 : quality === 'medium' ? 464 : 736;
-  const g = new T.PlaneGeometry(1, 1, n, n);
-  const pos = g.attributes.position;
-  const extent = (f.span / 1024) * 1.98;
-  // Dense vertices at the optical center. The far, lower resolution apron
-  // fades into atmospheric haze before the edge of the elevation mosaic.
-  function stretch(v) {
-    return v * (0.052 + 0.948 * v ** 4) * extent;
+  const n=quality==='city'?32:quality==='low'?224:quality==='medium'?368:560;
+  const g=new T.BufferGeometry();
+  // Fill only the needed attributes. PlaneGeometry builds large transient
+  // arrays for UVs, normals and indices, which can exhaust mobile memory.
+  const count=(n+1)**2;
+  const pos=new T.BufferAttribute(new Float32Array(count*3),3);
+  const Index=count>65535?Uint32Array:Uint16Array;
+  const indices=new Index(n*n*6);
+  const coord=new Float32Array(n+1);
+  for(let i=0;i<=n;i++){
+    const v=2*i/n-1;
+    coord[i]=v*(.052+.948*v**4)*f.span*1.98/1024;
   }
-  const seam = new T.BufferAttribute(new Float32Array(pos.count * 3), 3);
-  for (let i = 0; i < pos.count; i++) pos.setXYZ(i, stretch(2 * pos.getX(i)), 0, stretch(-2 * pos.getY(i)));
+  let k=0;
+  for(let z=0;z<=n;z++)for(let x=0;x<=n;x++){
+    const a=z*(n+1)+x,b=a+n+1;
+    pos.setXYZ(a,coord[x],0,coord[z]);
+    if(x===n||z===n)continue;
+    indices[k++]=a;indices[k++]=b;indices[k++]=a+1;
+    indices[k++]=b;indices[k++]=b+1;indices[k++]=a+1;
+  }
+  g.setIndex(new T.BufferAttribute(indices,1));
+  g.setAttribute('position',pos);
+  const seam=new T.BufferAttribute(new Float32Array(count*3),3);
   g.setAttribute('seam', seam);
   return g;
 }
@@ -327,6 +356,7 @@ export class Survey {
       }
       this.u[key + 'Rect'].value.copy(shot.bounds);
       this.loaded = true;
+      if(key==='wide'||key==='middle')this.coarse=false;
       this.usesEO ||= shot.usesEO;
     };
     this.layer = surface;
@@ -362,12 +392,13 @@ export class Survey {
         relief('base',10,f,4,true),relief('local',12,f,4,true),city,
         has('dem-13') && relief('precise',13,f,4,true),
         has('dem-14') && relief('summit',14,f,6,true),
-        has(provider+'-14') && surface('nearby',14,6,f,provider,true),
+        has(provider+'-14') ? surface('nearby',14,6,f,provider,true) :
+          has(provider+'-13') && surface('nearby',13,4,f,provider,true),
         has(provider+'-15') && surface('across',15,8,f,provider,true),
         has(provider+'-16') && surface('fine',16,metro?6:4,f,provider,true),
       ]);
       if(id!==this.serial)return;
-      if(!this.loaded && navigator.onLine!==false)await Promise.all([surface('middle',12,4),relief('local',12)]);
+      if(this.u.middle.value===empty && navigator.onLine!==false)await Promise.all([surface('middle',12,4),relief('local',12)]);
     } else if (cached && pack.size < 68) {
       // Compact portable file. Render bundled tiles before requesting detail.
       await Promise.all([metro ? null : surface('wide',10,4), surface('middle',12,4),

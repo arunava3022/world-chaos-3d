@@ -3,6 +3,7 @@ import { PbfReader } from 'pbf';
 import { VectorTile } from '@mapbox/vector-tile';
 import { retrieve, mosaic } from './imagery.js';
 import { materialMaps,precipitation } from './atmosphere.js';
+import { smoothWater, spreadCurrent, collisionChannels } from './river-view.js';
 import { woodland } from './forest.js';
 import { Survey } from './survey.js';
 
@@ -66,8 +67,8 @@ function paintWater(tile,ctx,i,j,side,forest){
   ctx.restore();
 }
 
-async function rivers(f,signal,pack,trees){
-  const zoom=12,n=2**zoom,side=1024;
+export async function waterLayer(f,signal,pack,trees,side=768,localOnly=false){
+  const zoom=12,n=2**zoom;
   const left=Math.floor(f.u*n)-1,top=Math.floor(f.v*n)-1;
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=side*3;
@@ -81,7 +82,9 @@ async function rivers(f,signal,pack,trees){
     if(y<0||y>=n)return;
     const path=[zoom,(left+i+n)%n,y].join('/');
     try{
-      const blob=pack?.get("osm-"+path.replaceAll("/","-"))||await retrieve('osm-'+path,'https://tiles.versatiles.org/tiles/osm-vector/'+path,signal);
+      const saved=pack?.get("osm-"+path.replaceAll("/","-"));
+      if(localOnly&&!saved)return;
+      const blob=saved||await retrieve('osm-'+path,'https://tiles.versatiles.org/tiles/osm-vector/'+path,signal);
       const data=new Uint8Array(await blob.arrayBuffer());
       if(signal.aborted)return;
       paintWater(new VectorTile(new PbfReader(data)),ctx,i,j,side,forest);
@@ -89,9 +92,17 @@ async function rivers(f,signal,pack,trees){
     }catch{ /* Keep the satellite pixels wherever the vector source is unavailable. */ }
   }));
   if(signal.aborted||!count)return;
+  let water;
+  if(!localOnly){
+    const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+    spreadCurrent(pixels.data,canvas.width,canvas.height);
+    ctx.putImageData(pixels,0,0);
+    water=new Uint8Array(canvas.width*canvas.height);
+    for(let i=0;i<water.length;i++)water[i]=pixels.data[i*4+3]>164?1:0;
+  }
   const map=new T.CanvasTexture(canvas);
   map.flipY=false;map.anisotropy=8;
-  return {map,cover:trees?cover:null,bounds:new T.Vector3(...f.offset(left/n,top/n),3*f.span/n)};
+  return {map,water,cover:trees?cover:null,bounds:new T.Vector3(...f.offset(left/n,top/n),3*f.span/n)};
 }
 
 const dry=new T.DataTexture(new Uint8Array(4),1,1);
@@ -135,6 +146,7 @@ export class Landscape extends Survey {
   close(){
     this.removeTrees();
     this.cover=null;
+    this.waterPixels=null;
     this.pack=null;
     this.releaseWater();
     super.close();
@@ -146,6 +158,11 @@ export class Landscape extends Survey {
     const {u,v,span,lat}=this.f;
     this.u.originMap.value.set(u,v,span);
     this.u.snowLine.value=Math.max(.25,5.25-4.95*Math.pow(Math.abs(lat)/86,1.53));
+    if(!this.highway){
+      // Display the bundled global relief even when a tile request stalls.
+      this.coarse=true;this.rebuild=true;
+      this.status('Loading regional detail…',false);
+    }
     const timeout=setTimeout(()=>{
       if(token!==this.serial||this.loaded)return;
       this.loaded=true;this.coarse=true;this.rebuild=true;
@@ -154,16 +171,23 @@ export class Landscape extends Survey {
     try{await loading;}finally{clearTimeout(timeout);}
     if(token!==this.serial)return;
     if(this.u.middle.value.image?.width>1||this.u.wide.value.image?.width>1){
-      this.coarse=false;this.status('',false);
+      this.coarse=false;
+      this.status(this.border?'Simulated terrain and drainage':'',false);
+    }else if(this.coarse){
+      this.status(this.border?'Simulated terrain and drainage':'Global relief · Local imagery unavailable',false);
     }
     if(this.coarse||this.border)return;
-    rivers(this.f,signal,this.pack,this.highway&&quality!=="low").then(layer=>{
+    waterLayer(this.f,signal,this.pack,this.highway&&quality!=="low",quality==='low'?512:768).then(layer=>{
       if(!layer)return;
       if(this.serial!==token){layer.map.dispose();return;}
       this.u.waterways.value=layer.map;
       this.u.waterRect.value.copy(layer.bounds);
       this.cover=layer.cover;
-      this.plantTrees();
+      this.waterPixels=layer.water;
+      if(!this.rebuild){
+        this.levelRivers();
+        this.plantTrees();
+      }
     });
     if(!this.u.urban.value && !this.terrain.precise && navigator.onLine!==false){
       mosaic(this.f,new Map(),'dem',13,4,signal).then(detail=>{
@@ -189,13 +213,38 @@ export class Landscape extends Survey {
     const detail=this.terrain.precise?.(x,z,base)??base;
     return this.terrain.summit?.(x,z,detail)??detail;
   }
+  levelRivers(){
+    if(!this.waterPixels||this.u.urban.value)return;
+    const g=this.surface.geometry,pos=g.attributes.position;
+    const rect=this.u.waterRect.value;
+    const w=Math.sqrt(this.waterPixels.length),scale=w/rect.z;
+    const mask=new Uint8Array(pos.count);
+    for(let i=0;i<pos.count;i++){
+      const x=Math.floor((pos.getX(i)-rect.x)*scale);
+      const z=Math.floor((pos.getZ(i)-rect.y)*scale);
+      if(x>=0&&x<w&&z>=0&&z<w)mask[i]=this.waterPixels[z*w+x];
+    }
+    smoothWater(pos,mask);
+    pos.needsUpdate=true;
+    g.computeVertexNormals();g.computeBoundingSphere();
+  }
   displace(){
     super.displace();
+    this.levelRivers();
     this.plantTrees();
+    if(this.border){
+      const span=Math.min(25,this.f.span/1260);
+      const canvas=collisionChannels((x,z)=>this.height(x,z),span,this.quality==='low'?1024:1536);
+      if(this.u.waterways.value!==dry)this.u.waterways.value.dispose();
+      const tex=new T.CanvasTexture(canvas);
+      tex.flipY=false;tex.anisotropy=4;
+      this.u.waterways.value=tex;
+      this.u.waterRect.value.set(-span/2,-span/2,span);
+    }
     if(this.u.urban.value||this.coarse)return;
     // Conservative horizon shadow sampled along the actual light vector.
     // Bake once per elevation revision, independent of the display frame rate.
-    const n=this.quality==='high'?384:144;
+    const n=this.quality==='high'?224:128;
     const span=Math.min(this.f.span/1100,20),pixels=new Uint8Array(n*n*4);
     const step=span/n;
     for(let j=0;j<n;j++)for(let i=0;i<n;i++){

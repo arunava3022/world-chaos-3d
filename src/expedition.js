@@ -224,12 +224,13 @@ export function expedition(air,geo,renderer,settings,launch){
   }
   return {
     get active(){return active;},
+    get map(){return now?.map;},
     drive,
     update(dt){
       if(!air.active){weather.clear();return;}
       const [lon,lat]=air.f.coords(air.x,air.z);
       weather.update(air,{lon,lat},dt);
-      byId('flowCredit').hidden=air.panorama||!air.u.waterways.value.isCanvasTexture||air.streets;
+      byId('flowCredit').hidden=air.panorama||air.border||!air.u.waterways.value.isCanvasTexture||air.streets;
     }
   };
 }

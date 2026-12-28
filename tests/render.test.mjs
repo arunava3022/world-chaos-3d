@@ -1,5 +1,5 @@
 import {renderScale} from '../src/resolution.js';
-import {closestRegion,frame,onlineRegions,regionalPack} from '../src/imagery.js';
+import {closestRegion,frame,regionalPack} from '../src/imagery.js';
 import {stops,position,milestones} from '../src/route.js';
 import {meshHeight} from '../src/forest.js';
 import * as T from 'three';
@@ -39,19 +39,12 @@ function packAt(i){
   assert.equal(k,buf.length);
   return tiles;
 }
-test('Each destination uses its centered offline data or the online-only fallback',async t=>{
-  globalThis.window={localAssets:{}};
-  t.after(()=>delete globalThis.window);
-  assert.equal(stops.length-onlineRegions.length,34);
+test('All 38 drive destinations have centered imagery, height and map data',()=>{
+  assert.equal(stops.length,38);
   for(let i=0;i<stops.length;i++){
     const p=position(milestones[i]);
     const f=frame(p.lon,p.lat);
     assert.equal(closestRegion(f),i);
-    if(onlineRegions.includes(i)){
-      const local=await regionalPack(f);
-      assert.equal(local.size,0);
-      continue;
-    }
     const tiles=packAt(i);
     const suffix='-12-'+Math.floor(f.u*4096)+'-'+Math.floor(f.v*4096);
     for(const id of ['dem','osm'])assert.ok(tiles.has(id+suffix),stops[i][0]+' '+id);
@@ -66,4 +59,54 @@ test('Water polygons at the Nile, Ganges, Hooghly and Amazon come from real vect
     const layer=new VectorTile(new PbfReader(data)).layers.water_polygons;
     assert.ok(Array.from({length:layer.length},(_,k)=>layer.feature(k)).some(f=>['water','river'].includes(f.properties.kind)&&f.properties.way_area>1000000));
   }
+});
+
+import {rivers,drainage,spreadCurrent} from '../src/river-view.js';
+test('River views have a local vector tile including the reported collision coordinates',()=>{
+  for(const [name,,lon,lat] of rivers){
+    const f=frame(lon,lat);
+    const pack=packAt(closestRegion(f));
+    const tile=pack.get('osm-12-'+Math.floor(f.u*4096)+'-'+Math.floor(f.v*4096));
+    assert.ok(tile?.length,name);
+    const layers=new VectorTile(new PbfReader(tile)).layers;
+    assert.ok(layers.water_polygons||layers.water_lines,name);
+  }
+});
+test('Propagation carries current across a wide channel without flooding islands or crossing a divide',()=>{
+  const p=new Uint8Array(5*4*4);
+  for(let i=0;i<20;i++)if(i%5!==3&&i!==6)p[i*4+3]=255;
+  p.set([250,128,255,255],0);
+  const count=spreadCurrent(p,5,4);
+  assert.equal(count,11);
+  assert.equal(p[6*4+3],0);
+  assert.equal(p[17*4],250);
+  assert.equal(p[4*4+2],0);
+});
+test('Collision runoff flows downhill and converges, conserving contributing area',()=>{
+  const {level,area,to}=drainage((x,z)=>2+Math.abs(x)*2-z*.45,33,4);
+  let out=0;
+  for(let i=0;i<to.length;i++){
+    if(to[i]<0)out+=area[i];
+    else{
+      assert.ok(level[to[i]]<level[i]);
+      assert.ok(area[to[i]]>area[i]);
+    }
+  }
+  assert.ok(Math.abs(out-33*33*.125**2)<.0001);
+  assert.ok(Math.max(...area)>2);
+});
+test('The compact file can fall back without requesting a missing pack',async t=>{
+  globalThis.window={localAssets:{}};
+  t.after(()=>delete globalThis.window);
+  assert.equal((await regionalPack(frame(18.41,-33.94))).size,0);
+});
+
+import {smoothWater} from '../src/river-view.js';
+test('River elevation smoothing leaves dry islands and shore heights alone',()=>{
+  const h=new Float32Array(25).fill(.6),mask=new Uint8Array(25);
+  for(let i=6;i<=8;i++){mask[i]=1;h[i]=.1;}
+  h[7]=.22;
+  smoothWater({getY:i=>h[i],setY:(i,y)=>h[i]=y},mask);
+  assert.ok(h[7]<.17&&h[6]>.1);
+  assert.ok(Math.abs(h[12]-.6)<1e-6);
 });

@@ -1,3 +1,4 @@
+import { rivers } from './river-view.js';
 import { tours } from './imagery.js';
 import { parseLocation } from './coordinates.js';
 import { $, modal, icon } from './ui.js';
@@ -44,6 +45,7 @@ export function places(geo, visit) {
   const flights = tours.map((t) =>
     entry({ ...anchored(geo, t), original: [t[2], t[3]], tour: t }, 'aerial', t[7]),
   );
+  const waterways=rivers.map(t=>entry({...anchored(geo,t),ids:[t[1]],original:[t[2],t[3]],tour:t},'aerial',t[7]));
   const tracks = geo.sites.map((s) => entry(s, 'aerial', s.ids.map((i) => geo.originName(s, i)).join(' × ')));
   const scenes = reserves.map((d, i) =>
     entry(
@@ -70,6 +72,7 @@ export function places(geo, visit) {
     'Places',
     '<form class="coordinateSearch"><input id="placeSearch" type="search" placeholder="Place, coordinates or map link" aria-label="Search places and coordinates"><button class="secondary">Go</button></form><div id="places">' +
       section('Your plate boundaries', tracks) +
+      section('Rivers', waterways) +
       section('Aerial views', flights) +
       section('Landmarks', cities) +
       section('Simulation · Wildlife and drives', scenes) +

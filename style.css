@@ -2146,6 +2146,12 @@ body[data-mode='survey'] :is(header, footer, .tools, #shade, #crosshair, #flare,
   height:38px; border-radius:25px;
 }
 #survey select { padding:0 9px }
+#survey #riverMenu { background:#083948ed; border-color:#9eead5a1; height:34px; max-width:152px }
+@media(max-width:520px){
+  #survey #skySources { gap:3px }
+  #survey #skySources :is(a,button,select) { font-size:10px; padding:0 6px; height:30px }
+  #survey #skySources #riverMenu { max-width:88px }
+}
 #forecast:not(:empty),#roadLoad {
   font:12px Space,Arial,sans-serif; background:#0b1c2edb; padding:6px 10px; border-radius:16px;
 }
@@ -2230,3 +2236,19 @@ body[data-mode='survey'] :is(header, footer, .tools, #shade, #crosshair, #flare,
 @media(max-height:530px){
   #survey #reduceHud { bottom:calc(var(--pad) + 148px) }
 }
+
+body.mapOnly > :not(#mapBackup,script) { display:none !important }
+#mapBackup { position:fixed; inset:0; z-index:90; background:#102f47; color:white; font:14px Space,Arial,sans-serif }
+#backupSurface { position:absolute; inset:0; width:100%; height:100%; cursor:grab; touch-action:none }
+#mapBackup :is(.backupTop,.backupBottom,small) { position:absolute; left:16px; background:#0a1c2eef; border-radius:20px; padding:9px 13px; max-width:calc(100% - 32px); display:flex; flex-wrap:wrap; align-items:center; gap:9px }
+.backupTop { top:18px }
+.backupBottom { bottom:51px }
+#mapBackup small { bottom:10px; font-size:10px }
+#mapBackup :is(button,select) { cursor:pointer; border:0; border-radius:18px; padding:8px 14px; font:13px Space; color:#fff; background:#254257 }
+#mapBackup #retry3D { background:#a4eed2; color:#061c24 }
+#backupStatus { max-width:50vw }
+#loading { left:50%; z-index:80 }
+#loading { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; width:max-content; white-space:normal; border-radius:18px }
+#loadMessage { font:15px Space,Arial,sans-serif }
+#quickMap { pointer-events:auto; color:#affadb; padding:7px; font:13px Space,Arial,sans-serif }
+#loading[hidden] { display:none !important }

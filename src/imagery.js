@@ -69,7 +69,7 @@ async function archive(name) {
           }
           return result;
         })
-        .catch(() => new Map()),
+        .catch(() => {stores.delete(name);return new Map();}),
     );
   return stores.get(name);
 }
@@ -95,6 +95,18 @@ function url(p, z, x, y) {
     return 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/' + [z, x, y].join('/') + '.png';
   return 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/' + [z, y, x].join('/') + '.jpg';
 }
+// Avoid queuing hundreds of GPU-backed ImageBitmaps on a regional jump.
+let decoding=0;
+const decodeQueue=[];
+async function paintTile(blob,surface,x,y,signal){
+  if(decoding>=5)await new Promise(resolve=>decodeQueue.push(resolve));
+  decoding++;
+  try{
+    if(signal.aborted)return;
+    const img=await createImageBitmap(blob,{colorSpaceConversion:'none'});
+    try{surface.drawImage(img,x,y,256,256);}finally{img.close();}
+  }finally{decoding--;decodeQueue.shift()?.();}
+}
 const cache = new Map();
 let busy = 0;
 const waiters = [];
@@ -118,10 +130,9 @@ export async function retrieve(key, src, signal) {
     waiters.shift()?.();
   }
 }
-// Unexpected missing files still fall back through archive(). Skip known
-// online-only regions so offline browsers never request an absent pack.
-export const onlineRegions = [6,7,8,9];
+// Window 38 covers the Songhua basin independently of the drive loop.
 export function closestRegion(f){
+  if(distance([f.lon,f.lat],[124.14,45.9158])<10)return 38;
   let best=11,index=-1;
   for(const [i,[,x,y]] of stops.entries()){
     const d=distance([f.lon,f.lat],[x,y]);
@@ -132,7 +143,7 @@ export function closestRegion(f){
 export async function regionalPack(f){
   const i=closestRegion(f);
   const name='regions/'+i;
-  if(i<0 || onlineRegions.includes(i) || (window.localAssets&&!window.localAssets[name+'.dat'])) return localPack(f);
+  if(i<0 || (window.localAssets&&!window.localAssets[name+'.dat'])) return localPack(f);
   const [local,extra]=await Promise.all([localPack(f),archive(name)]);
   const all=new Map([...local,...extra]);
   all.regional=extra.size>0;
@@ -165,9 +176,7 @@ export async function mosaic(f, pack, provider, zoom, n, signal, bundledOnly=fal
         if (bundledOnly&&!pack.has(key)) return;
         const blob = pack.get(key) || (await retrieve(key, url(p, zoom, x, y), signal));
         if (signal.aborted) return;
-        const img = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
-        surface.drawImage(img, (i % n) * 256, Math.floor(i / n) * 256, 256, 256);
-        img.close();
+        await paintTile(blob,surface,(i%n)*256,Math.floor(i/n)*256,signal);
         tiles++;
         if (p === 'eo') usesEO = true;
       }
