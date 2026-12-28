@@ -105,7 +105,7 @@ async function init() {
   const drive = expedition(air, geography, renderer, settings, launch);
   const car=motor(renderer,settings,()=>drive.start(),([lon,lat])=>{
     launch({...geography.fromOriginal({lon,lat}),original:[lon,lat]});
-  });
+  },value=>option('sound',value));
   function localDrive(){
     // The terrain approach camera starts 38 km away from its destination.
     // Drive at the chosen landing site, on its original map coordinates.
@@ -607,7 +607,7 @@ async function init() {
         'Explore Earth',
         `
       <p>Drag to circle and tilt. Scroll, pinch or use + and − to zoom. Choose the four arrows to pan, or use WASD. Right-drag always pans. In 2D, drag to pan.</p>
-      <p><strong>World drive</strong> opens mapped streets. W accelerates, S brakes and reverses, A and D turn, C shows the area, R realigns and Space pauses. Choose Highway tour for the fictional highway around Earth.</p>
+      <p><strong>Open world</strong> opens mapped streets. Use 1–4 for car, walking, boat or flight. W and S control speed, A and D turn, E and Q change altitude, C switches views, R resets and Space pauses. Press F near Jo or Max to hear about their activities, or M for the full list. The ••• menu includes the Highway tour around Earth.</p>
       <p>Use Rivers to fly to a waterway. At a plate collision the game computes drainage on the new mountain slopes. Elsewhere, mapped water follows OpenStreetMap geometry. Select Local weather for model estimates from Open-Meteo. Snowstorm simulates winter conditions. The road follows the original planet even after edits.</p>
       <p><strong>NASA Worldview</strong> shows daily true-color imagery from NASA GIBS, plus Blue Marble and 2012 city lights. Drag the satellite map and choose Explore in 3D to visit the center. Google Earth opens the original location in a separate tab.</p>
       <p><strong>Roads</strong> overlays mapped streets, bridges, dashed tunnels, rivers and place names. Choose 2D for an overhead map. In a collision zone the roads refer to the first source continent.</p>
@@ -955,7 +955,7 @@ async function init() {
   else if (river) launch(riverSite(river));
   else if (params.get('view')==='enter') actions.enter();
   else if (params.get('view')==='earth') actions.aerial();
-  else if (params.get('view')==='drive') car.start();
+  else if (['drive','open'].includes(params.get('view'))) car.start();
   else if (params.get('view')==='highway') drive.start();
   requestAnimationFrame(frame);
 }

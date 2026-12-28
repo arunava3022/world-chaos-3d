@@ -10,7 +10,7 @@ Download [WORLD-CHAOS-3D.html](WORLD-CHAOS-3D.html) with GitHub’s **Download r
 
 To run from the project folder, start a static server with `python3 -m http.server 3000` and open `http://localhost:3000/`. A browser with hardware acceleration gives the best experience. Choose Low graphics in the main menu on slower devices.
 
-The game opens at the globe menu. **Explore Earth** opens the aerial explorer, **Create world** opens the continent editor and **Enter world** visits your current planet. **Simulation** opens the terrain with local drives, animals and volcanoes where available. **World drive** seats you in a car on mapped streets. Direct links are `?view=enter` for the descent, `?view=earth` for the aerial map, `?view=drive` for manual driving and `?view=highway` for the guided highway.
+The game opens at the globe menu. **Explore Earth** opens the aerial explorer, **Create world** opens the continent editor and **Enter world** visits your current planet. **Simulation** opens the terrain with local drives, animals and volcanoes where available. **Open world** seats you in a car on mapped streets. Direct links are `?view=enter` for the descent, `?view=earth` for the aerial map, `?view=open` for the new chase view, `?view=drive` for manual driving and `?view=highway` for the guided highway.
 
 ## Resolution and scenery
 
@@ -24,9 +24,9 @@ The web build loads the nearest regional pack as needed. The full portable build
 
 In the downloadable edition, **Import maps** accepts a previous World Chaos 3D HTML file. Choose **Save game with upgraded maps** to download a new copy if the older file includes larger compatible Alpine or Midtown terrain packs. The game reads the two data archives locally. It ignores scripts, markup and unrelated assets from the previous file. Keep the previous version until you have opened the new one. Browser saves can be tied to a particular file.
 
-## World drive
+## Open world
 
-Choose **World drive** at the main menu to start on Westminster Bridge in London. Choose **Drive here** from the aerial view or **Drive** after landing to find a road near that location on the original Earth. Use the place selector for 33 starter areas. New streets load from OpenStreetMap via VersaTiles as you drive beyond the bundled data. This sends tile coordinates to the provider and requires internet access. Coverage varies. A location without nearby roads may require choosing another starting point.
+Choose **Open world** at the main menu to start on Westminster Bridge in London. Choose **Drive here** from the aerial view or **Drive** after landing to find a road near that location on the original Earth. Use the place selector for 33 starter areas. New streets load from OpenStreetMap via VersaTiles as you drive beyond the bundled data. This sends tile coordinates to the provider and requires internet access. Coverage varies. A location without nearby roads may require choosing another starting point.
 
 - W or ↑ accelerates. S or ↓ brakes, then reverses. A and D or the left and right arrows turn the wheel. Touch controls work together. Slow down for bends. The car stops at the edge of the drivable road network.
 - R realigns with the nearest street. C cycles through cockpit, chase and overhead views. Space pauses and Escape exits. Drag the windshield to look around or drag in chase view to orbit the car. Open `?view=drive&camera=chase` to start behind the car.
@@ -34,9 +34,22 @@ Choose **World drive** at the main menu to start on Westminster Bridge in London
 - **Blur · Auto** adds depth-based motion blur to the scenery above 18 km/h. The cockpit, car, overhead map and controls stay sharp. Low graphics, sustained slow frames and drawing buffers over three megapixels bypass the effect. Reduced motion starts with blur off. Use the blur button to disable it at any time.
 - The minimap rotates with the car. Street centerlines, waterways and available footprints use OpenStreetMap data. Street width, grade, building heights, architecture, vegetation, tunnel interiors and the clock tower are approximations. Local streets are level, with measured distant relief where available. Traffic rules, one-way travel and exact grade separation are not modeled. This game is unsuitable for navigation.
 
+### Exploring and activities
+
+Use the on-screen travel buttons or the number keys to change modes within an area. The four controls also work on touch screens.
+
+| Key | Mode | Controls and boundaries |
+| --- | --- | --- |
+| 1 | Car | Return to the parked car or move to a nearby mapped road. |
+| 2 | Walk | Move in first person with W/S and turn with A/D. Look around by dragging. |
+| 3 | Boat | Launch at a stretch of nearby mapped water. W accelerates, S reverses and A/D steer. Bridges and shores stop the boat. If the area is inland, use the London shortcut. |
+| 4 | Fly | Start airborne. Use W/S for speed, A/D to bank, and E/Q to climb and descend. The plane can hover. Flight stays within loaded street tiles. Switch back to a ground mode to return to a street. |
+
+Jo and Max wave when you approach. Use **F** to open a nearby character’s voice notes or **M** for all four activities. Selecting one starts the route and plays the briefing. Follow the arrow and reach all three markers in order. Best times are stored in this browser for each area. Changing mode or resetting ends the current activity. Voice notes are prerecorded, with captions. Click or press a key once to enable audio. Sound on/off uses the game-wide preference.
+
 ### Highway tour
 
-Choose **Highway tour** inside World drive. The fictional highway follows a continuous loop of approximately 90,489 km between 38 stops on the original geography. The drive starts in the Alps. Use the stop selector to jump to the Nile, Ganges, Amazon, Himalayas or Antarctic coast. The route crosses oceans on simulated viaducts. Keep **Roads** in the explorer for the separate OpenStreetMap street overlay.
+Choose **•••** and then **Highway tour** inside Open world. The fictional highway follows a continuous loop of approximately 90,489 km between 38 stops on the original geography. The drive starts in the Alps. Use the stop selector to jump to the Nile, Ganges, Amazon, Himalayas or Antarctic coast. The route crosses oceans on simulated viaducts. Keep **Roads** in the explorer for the separate OpenStreetMap street overlay.
 
 - Use A and D or the steering buttons to change lanes. W accelerates, S brakes, Space pauses. The vehicle follows the road automatically.
 - Drag to look around. C or the camera button cycles through Driver, Chase and Scenic. The speed menu includes accelerated travel.

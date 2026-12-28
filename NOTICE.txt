@@ -1,6 +1,12 @@
 WORLD CHAOS 3D
 Third-party notices and data credits
 
+Open world audio
+
+* Jo and Max are fictional characters. The four voiced messages, park
+  ambience and vehicle sound loops were generated for this game with
+  OpenAI Sound, then edited, levelled and encoded locally.
+
 Earth imagery and map data
 
 * Daytime land color is derived from NASA Blue Marble, using the 4096 by 2048

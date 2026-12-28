@@ -23,7 +23,8 @@ const vert=`
 `;
 const asphalt=weathered+`
   varying vec2 tex;
-  uniform sampler2D streets,stone;
+  uniform sampler2D streets,stone,aerial;
+  uniform vec3 bounds;
   uniform float elapsed;
   void main(){
     vec3 m=texture2D(streets,tex).rgb;
@@ -43,7 +44,15 @@ const asphalt=weathered+`
       float shine=pow(1.-abs(normalize(cameraPosition-p).y),4.);
       c=mix(m,vec3(.65,.8,.88),shine*.48)+.18*(ripple-.45);
     }
-    gl_FragColor=vec4(finishColor(c),1.);
+    vec3 outputColor=finishColor(c);
+    if(cameraPosition.y>30.&&bounds.z>.1){
+      vec2 uv=(p.xz*.001-bounds.xy)/bounds.z;
+      vec4 photo=texture2D(aerial,uv);
+      float mask=step(0.,min(uv.x,uv.y))*step(max(uv.x,uv.y),1.);
+      float blend=smoothstep(.22,.49,max(abs(tex.x-.5),abs(tex.y-.5)));
+      outputColor=mix(mix(c,outputColor,.39),photo.rgb*mix(vec3(1.),vec3(1.,.77,.61),dusk),blend*mask*photo.a);
+    }
+    gl_FragColor=vec4(outputColor,1.);
   }
 `;
 const facade=weathered+`
@@ -281,8 +290,16 @@ export async function horizon(world){
   const {f,controller,scene}=world;
   const pack=await regionalPack(f);
   if(controller.signal.aborted||!pack.size)return;
-  const sample=await mosaic(f,pack,'dem',12,4,controller.signal,true);
-  if(!sample||controller.signal.aborted)return;
+  const [sample,ortho]=await Promise.all([
+    mosaic(f,pack,'dem',12,4,controller.signal,true),
+    mosaic(f,pack,'eo',13,4,controller.signal,true)
+  ]);
+  if(controller.signal.aborted||!sample){ortho?.texture.dispose();return;}
+  world.ortho=ortho?.texture;
+  if(ortho){
+    world.uniforms.aerial.value=ortho.texture;
+    world.uniforms.bounds.value.copy(ortho.bounds);
+  }
   const center=sample(0,0),grid=new T.PlaneGeometry(26000,26000,144,144).rotateX(-Math.PI*.5);
   const pos=grid.attributes.position,colors=[];
   for(let i=0;i<pos.count;i++){
@@ -295,14 +312,29 @@ export async function horizon(world){
   grid.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   grid.computeVertexNormals();
   const mesh=new T.Mesh(grid,new T.ShaderMaterial({vertexColors:true,
-    uniforms:{eye:{value:new T.Vector2()}},
-    vertexShader:`uniform vec2 eye;varying vec3 c;void main(){
+    uniforms:{...world.uniforms,eye:{value:new T.Vector2()}},
+    vertexShader:`uniform vec2 eye;varying vec3 c;varying vec2 ground;void main(){
+      ground=position.xz;
       vec3 p=position;
       float d=distance(p.xz,eye);
       p.y=mix(-.36,clamp(p.y,-d*.12,d*.64),smoothstep(410.,1450.,d));
       c=mix(color*(.58+.52*max(0.,dot(normal,normalize(vec3(-.7,1.,.4))))),vec3(.73,.82,.9),smoothstep(0.,13500.,d)*.82);
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-    }`,fragmentShader:'varying vec3 c;void main(){gl_FragColor=vec4(c,1.);}',side:T.DoubleSide}));
+    }`,fragmentShader:`
+    varying vec3 c;
+    varying vec2 ground;
+    uniform sampler2D aerial;
+    uniform vec3 bounds;
+    uniform float dusk;
+    void main(){
+      vec2 uv=(ground*.001-bounds.xy)/bounds.z;
+      vec4 satellite=texture2D(aerial,uv);
+      float d=distance(cameraPosition.xz,ground);
+      float mask=step(0.,min(uv.x,uv.y))*step(max(uv.x,uv.y),1.);
+      vec3 land=mix(c,satellite.rgb,mask*satellite.a*step(.1,bounds.z));
+      vec3 air=mix(vec3(.75,.84,.91),vec3(.99,.72,.51),dusk);
+      gl_FragColor=vec4(mix(land*mix(vec3(1.),vec3(1.,.77,.61),dusk),air,smoothstep(300.,4200.,d)*.96),1.);
+    }`,side:T.DoubleSide}));
   world.hills=mesh;scene.add(mesh);
 }
 export function streetSky(world){

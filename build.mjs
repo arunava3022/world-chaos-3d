@@ -13,7 +13,7 @@ await build({
   legalComments: 'inline',
 });
 
-const types = { dat: 'application/octet-stream', webp: 'image/webp', png: 'image/png', woff2: 'font/woff2' };
+const types = { mp3: 'audio/mpeg', dat: 'application/octet-stream', webp: 'image/webp', png: 'image/png', woff2: 'font/woff2' };
 // Keep medium resolution starter tiles in the portable snapshot. Online
 // refinements and the server build still use the full resolution layers.
 function compactPack(bytes,region=null){

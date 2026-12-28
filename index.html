@@ -15,7 +15,7 @@
   <div id="shade"></div>
   <div id="dive"></div>
 
-  <section id="cockpit" hidden aria-label="Street driving">
+  <section id="cockpit" hidden aria-label="Open world">
     <div id="streetGlass" aria-label="Drag to look out of the car"></div>
     <div class="interior" aria-hidden="true">
       <svg class="windframe" viewBox="0 0 1600 900" preserveAspectRatio="none">
@@ -33,15 +33,38 @@
       <button id="backStreet">‹ Exit</button>
       <select id="streetPlace" aria-label="Drive in a place"><option value="here" hidden>Map location</option></select>
       <button id="streetView" title="Change view (C)">Chase</button>
-      <button id="streetLight">Sunset</button>
-      <button id="tourStreet">Highway tour</button>
+      <button id="roamSound" title="Toggle sound">Sound on</button>
+      <button id="roamMore" aria-label="More options" aria-expanded="false">•••</button>
+    </div>
+    <div id="roamDock">
+      <div id="vehicleRow" aria-label="Travel mode">
+        <button data-mode="car" title="Drive (1)"><svg viewBox="0 0 24 24"><path d="M3 11l3-6h12l3 6v7H3z M3 11h18M6 14h2m8 0h2M5 18v2m14-2v2"/></svg>Car</button>
+        <button data-mode="walk" title="On foot (2)"><svg viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path d="M6 12l2-4 5-1 3 5 4 1M13 7l-2 7 4 3 1 5m-5-8-2 5-4 3"/></svg>Walk</button>
+        <button data-mode="boat" title="Launch (3)"><svg viewBox="0 0 24 24"><path d="M6 17l-3-6 9-3 9 3-3 6M7 9V5h10v4M12 5V2M2 20q2 2 5 0t5 0 5 0 5 0"/></svg>Boat</button>
+        <button data-mode="plane" title="Fly (4)"><svg viewBox="0 0 24 24"><path d="M10 9V4q2-5 4 0v5l8 5v2l-8-2v5l3 2v1l-5-1-5 1v-1l3-2v-5l-8 2v-2z"/></svg>Fly</button>
+      </div>
+      <div id="roamActions"><button id="missions">Activities</button><button id="talk" hidden></button></div>
+      <div id="morePanel" hidden>
+        <button id="streetLight">Sunset</button><button id="tourStreet">Highway tour</button>
+        <button id="seeStreet">Aerial</button><button id="streetBlur" title="Speed-sensitive motion blur" aria-pressed="true">Blur · Auto</button>
+      </div>
+      <article id="jobPanel" hidden>
+        <div class="jobHeader"><strong id="jobTitle">Activities</strong><button id="closeJobs" aria-label="Close activities">×</button></div>
+        <div id="jobList"></div>
+      </article>
+      <div id="taskLine" hidden><span id="taskArrow">↑</span><div><strong id="taskName"></strong><small id="taskGoal"></small></div><button id="cancelTask" aria-label="Cancel activity">×</button></div>
+      <div id="noteLine" hidden><strong id="noteFrom"></strong><span id="noteText"></span></div>
+      <button hidden id="riverLaunch">Launch on the Thames ↗</button>
+      <div id="roamToast" role="status" hidden></div>
+    </div>
+    <div id="flightKeys" hidden><button data-pedal="up">E ＋</button><button data-pedal="down">Q −</button>
     </div>
     <div id="navUnit">
       <canvas width="320" height="320" id="streetRadar" aria-label="Nearby streets"></canvas>
       <div><strong id="streetName"></strong><small id="streetCoord"></small></div>
     </div>
     <div id="streetStatus" role="status" hidden></div>
-    <div id="motorTools"><button id="recenterStreet">Realign</button><button id="seeStreet">Aerial</button><button id="streetBlur" title="Speed-sensitive motion blur" aria-pressed="true">Blur · Auto</button><button id="park">Pause</button></div>
+    <div id="motorTools"><button id="recenterStreet">Realign</button><button id="park">Pause</button></div>
     <div id="pedals">
       <button data-pedal="left" aria-label="Steer left">‹</button><button data-pedal="right" aria-label="Steer right">›</button>
       <button data-pedal="brake">Brake / R</button><button data-pedal="gas">Gas</button>
@@ -219,7 +242,7 @@
       <button class="secondary" data-action="edit" data-icon="create">Create world<span class="chevron"></span></button>
       <button class="secondary" data-action="enter" data-icon="play">Enter world<span class="chevron"></span></button>
       <div class="shortcuts">
-        <button class="secondary" data-action="highway">World drive</button>
+        <button class="secondary" data-action="highway">Open world</button>
         <button class="secondary" data-action="simulate">Simulation</button>
       </div>
     </nav>

@@ -1,0 +1,281 @@
+import { terrain, offset, heading, distance, trail, jobs, reached } from './roam.js';
+import { locals } from './locals.js';
+import { roamAudio } from './roam-audio.js';
+const el = (id) => document.getElementById(id);
+const modes = Object.keys(jobs);
+const labels = { car: 'Car', walk: 'On foot', boat: 'Speedboat', plane: 'Plane' };
+export function freeRoam(settings, soundOption, change, resume) {
+  const audio = roamAudio(settings),
+    dock = el('roamDock'),
+    list = el('jobList');
+  let w,
+    cast,
+    model,
+    noteUntil = 0,
+    toastUntil = 0,
+    filter = '',
+    best = {};
+  try {
+    best = JSON.parse(localStorage.getItem('world-chaos/activities')) || {};
+  } catch {}
+  const panel = el('jobPanel'),
+    more = el('morePanel');
+  function toast(message) {
+    el('roamToast').textContent = message;
+    el('roamToast').hidden = false;
+    toastUntil = performance.now() + 4200;
+  }
+  function close() {
+    panel.hidden = more.hidden = true;
+    el('roamMore').setAttribute('aria-expanded', 'false');
+  }
+  function cancel() {
+    if (w) {
+      w.job = null;
+      w.mini = null;
+    }
+    el('taskLine').hidden = el('noteLine').hidden = true;
+    audio.stopNote();
+  }
+  function detach() {
+    close();
+    cancel();
+    audio.stop();
+    if (w) {
+      model.park(null, null);
+      cast.root.removeFromParent();
+      w = null;
+    }
+    for (const id of ['talk', 'flightKeys', 'roamToast', 'riverLaunch']) el(id).hidden = true;
+  }
+  function attach(world, vehicle) {
+    w = world;
+    model = vehicle;
+    cast ??= locals();
+    w.scene.add(cast.root);
+    w.terrain = terrain(w);
+    w.parked = { ...w.car };
+    audio.start();
+    soundLabel();
+    switchTo('car');
+  }
+  function soundLabel() {
+    el('roamSound').textContent = settings.sound ? 'Sound on' : 'Sound off';
+    el('roamSound').setAttribute('aria-pressed', String(settings.sound));
+  }
+  function switchTo(mode, force = false) {
+    if (!w) return false;
+    close();
+    el('riverLaunch').hidden = true;
+    el('roamToast').hidden = true;
+    if (mode === w.mode && !force) return true;
+    const from = w.car;
+    let p = { ...from, speed: 0, steer: 0, blocked: false, y: 0, pitch: 0 };
+    if (w.mode === 'car') w.parked = { ...p };
+    if (mode === 'car') {
+      p =
+        w.mode === 'plane' || w.mode === 'boat' || (w.mode === 'walk' && distance(from, w.parked) > 12)
+          ? w.network.spawn(p.x, p.z, p.yaw, w.left) || w.parked
+          : w.parked;
+      p = { ...p, speed: 0, steer: 0, y: 0, pitch: 0 };
+      w.parked = { ...p };
+    }
+    if (mode === 'walk') {
+      if (w.mode === 'boat' || w.mode === 'plane')
+        p = { ...(w.network.spawn(p.x, p.z, p.yaw, w.left) || w.parked), y: 0, pitch: 0 };
+      if (w.mode === 'car' || distance(p, w.parked) < 1.4) {
+        const side = w.left ? -1 : 1;
+        const q = [offset(p, 0.3, 1.58 * side), offset(p, 0.3, -1.58 * side), offset(p, 3)].find(
+          w.terrain.walkable,
+        );
+        if (q) Object.assign(p, q);
+      }
+    }
+    if (mode === 'boat') {
+      const berth = w.terrain.launch(from);
+      if (!berth) {
+        toast('No open water nearby. You can launch in London.');
+        el('riverLaunch').hidden = false;
+        return false;
+      }
+      Object.assign(p, berth);
+    }
+    if (mode === 'plane') p.y = Math.max(110, w.terrain.ceiling(p) + 12);
+    cancel();
+    audio.vehicle(mode);
+    w.mode = mode;
+    w.car = p;
+    w.contact = null;
+    w.mini = null;
+    model.park(w.scene, mode === 'car' ? null : w.parked);
+    w.center = null;
+    dock
+      .querySelectorAll('[data-mode]')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    el('cockpit').dataset.travel = mode;
+    el('flightKeys').hidden = mode !== 'plane';
+    el('recenterStreet').textContent = mode === 'car' ? 'Realign' : 'Reset';
+    for (const [id, text] of [
+      ['gas', mode === 'walk' ? 'Walk' : mode === 'car' ? 'Gas' : 'Faster'],
+      ['brake', mode === 'walk' ? 'Back' : mode === 'plane' ? 'Slow' : 'Brake / R'],
+    ])
+      document.querySelector('[data-pedal="' + id + '"]').textContent = text;
+    el('motorHelp').textContent =
+      mode === 'plane'
+        ? 'W / S  Speed  ·  A / D  Bank  ·  E / Q  Altitude'
+        : 'W / S  Move  ·  A / D  Turn  ·  C  View  ·  F  Talk  ·  R  Reset';
+    change(mode);
+    return true;
+  }
+  function note(id) {
+    el('noteFrom').textContent = jobs[id].npc + '  ·  Voice note';
+    el('noteText').textContent = jobs[id].description;
+    el('noteLine').hidden = false;
+    noteUntil = performance.now() + 8500;
+    audio.note(id);
+  }
+  const key = (id) => w.region + '-' + id;
+  function start(id) {
+    if (!switchTo(id, id === 'boat')) return;
+    resume();
+    const points = trail(w, w.car, id);
+    if (points.length !== 3) {
+      toast('Turn toward an open stretch and try again.');
+      return;
+    }
+    w.job = { points, mode: id, step: 0, elapsed: 0 };
+    w.mini = null;
+    el('taskLine').hidden = false;
+    el('taskName').textContent = jobs[id].name;
+    note(id);
+    progress(0);
+  }
+  function show(name = '') {
+    if (!w) return;
+    if (!panel.hidden && filter === name) {
+      close();
+      return;
+    }
+    close();
+    filter = name;
+    panel.hidden = false;
+    el('noteLine').hidden = true;
+    el('jobTitle').textContent = name ? name + ' · Voice notes' : 'Activities';
+    list.replaceChildren();
+    for (const id of modes) {
+      const j = jobs[id];
+      if (name && name !== j.npc) continue;
+      const row = document.createElement('button');
+      row.className = 'jobRow';
+      row.dataset.job = id;
+      const mark = best[key(id)];
+      row.innerHTML =
+        '<span><strong>' +
+        j.name +
+        '</strong><small>' +
+        j.npc +
+        ' · ' +
+        labels[id] +
+        (mark ? ' · Best ' + Number(mark).toFixed(1) + 's' : '') +
+        '</small></span><b>›</b>';
+      row.onclick = () => start(id);
+      list.append(row);
+    }
+    if (w.job) {
+      const b = document.createElement('button');
+      b.className = 'jobRow';
+      b.textContent = 'Replay voice note';
+      b.onclick = () => {
+        close();
+        note(w.job.mode);
+      };
+      list.append(b);
+    }
+  }
+  function progress(dt) {
+    const j = w.job;
+    if (!j) return;
+    const spec = jobs[j.mode];
+    j.elapsed += dt;
+    if (reached(w.car, j)) {
+      j.step++;
+      w.mini = null;
+      if (j.step === 3) {
+        const k = key(j.mode);
+        best[k] = Math.min(best[k] || Infinity, j.elapsed);
+        try {
+          localStorage.setItem('world-chaos/activities', JSON.stringify(best));
+        } catch {}
+        toast(spec.name + ' complete · ' + j.elapsed.toFixed(1) + 's · Best ' + best[k].toFixed(1) + 's');
+        cancel();
+        return;
+      }
+    }
+    const target = j.points[j.step],
+      dy = target.y - w.car.y;
+    const hint = Math.abs(dy) > 6 ? (dy > 0 ? ' · Climb ' : ' · Descend ') + Math.round(Math.abs(dy)) + ' m' : '';
+    el('taskGoal').textContent =
+      spec.unit + ' ' + (j.step + 1) + '/3 · ' + Math.round(distance(w.car, target)) + ' m' + hint;
+    el('taskArrow').style.transform = 'rotate(' + (heading(w.car, target) - w.car.yaw) + 'rad)';
+  }
+  function tick(dt) {
+    if (!w) return;
+    const now = performance.now();
+    if (now > toastUntil) el('roamToast').hidden = true;
+    if (now > noteUntil) el('noteLine').hidden = true;
+    if (dt) progress(dt);
+    cast.update(w, dt);
+    audio.update(w.car, dt);
+    const target = w.contact;
+    el('talk').hidden = !target;
+    if (target && el('talk').dataset.person !== target.name) {
+      el('talk').dataset.person = target.name;
+      el('talk').textContent = 'Talk to ' + target.name + ' · F';
+    }
+  }
+  function talk() {
+    if (!w) return;
+    if (w.contact) show(w.contact.name);
+    else show();
+  }
+  function reset() {
+    if (!w) return;
+    cancel();
+    if (w.mode === 'walk') {
+      Object.assign(w.car, w.network.spawn(w.car.x, w.car.z, w.car.yaw, w.left) || w.parked);
+    }
+    if (w.mode !== 'car') switchTo(w.mode, true);
+  }
+  el('missions').onclick = () => show();
+  el('talk').onclick = talk;
+  el('closeJobs').onclick = close;
+  el('cancelTask').onclick = cancel;
+  el('roamMore').onclick = () => {
+    const open = more.hidden;
+    close();
+    more.hidden = !open;
+    el('roamMore').setAttribute('aria-expanded', String(open));
+  };
+  el('roamSound').onclick = () => {
+    soundOption(!settings.sound);
+    soundLabel();
+    audio.sync();
+  };
+  for (const b of dock.querySelectorAll('[data-mode]'))
+    b.onclick = () => {
+      if (switchTo(b.dataset.mode)) resume();
+    };
+  window.addEventListener('pointerdown', audio.unlock, true);
+  window.addEventListener('keydown', audio.unlock, true);
+  function keydown(code) {
+    if (code === 'Escape' && (!panel.hidden || !more.hidden)) {
+      close();
+      return true;
+    }
+    if (code === 'KeyF') talk();
+    if (code === 'KeyM') show();
+    if (/^Digit[1-4]$/.test(code) && switchTo(modes[+code[5] - 1])) resume();
+    return false;
+  }
+  return { attach, detach, tick, keydown, reset, pause: audio.pause, close };
+}

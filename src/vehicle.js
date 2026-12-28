@@ -27,7 +27,7 @@ function materials(photo) {
     new T.MeshStandardMaterial({ color, metalness, roughness, side: T.DoubleSide });
   const led = (color) => new T.MeshBasicMaterial({ color, side: T.DoubleSide });
   const paint = new T.MeshPhysicalMaterial({
-    color: 0xd7380b,
+    color: 0x008baa,
     metalness: 0.56,
     roughness: 0.39,
     clearcoat: 1,
@@ -51,7 +51,7 @@ function materials(photo) {
     black: led(0x080a0f),
     red: led(0xed0921),
     light: led(0xf0fdff),
-    amber: led(0xff8034),
+    amber: led(0xffc750),
   };
 }
 
@@ -182,10 +182,10 @@ function coupe(m) {
       [-0.87, 0.98, 0.741],
       [-0.27, 1.301, 0.668],
       [0.0, 1.366, 0.651],
-      [0.57, 1.376, 0.64],
-      [0.817, 1.33, 0.655],
-      [1.34, 1.131, 0.705],
-      [1.83, 0.925, 0.762],
+      [0.57, 1.303, 0.64],
+      [0.815, 1.254, 0.645],
+      [1.22, 1.079, 0.704],
+      [1.52, 0.928, 0.762],
     ].map((v) => new T.Vector3(...v)),
   );
   function top(t, x) {
@@ -194,7 +194,7 @@ function coupe(m) {
   }
   for (const [a, b, finish] of [
     [0, 0.382, m.glass],
-    [0.382, 0.671, m.paint],
+    [0.382, 0.671, m.trim],
     [0.671, 1, m.glass],
   ])
     surface(finish, 22, 14, (u, v) => top(T.MathUtils.lerp(a, b, v), u * 2 - 1));
@@ -235,8 +235,22 @@ function coupe(m) {
   box(m.paint, 0, 0.538, 2.078, 1.798, 0.744, 0.31, 0.15);
   box(m.trim, 0, 0.729, 2.191, 1.772, 0.225, 0.139, 0.069);
   box(m.black, 0, 0.718, 2.24, 1.622, 0.142, 0.055, 0.027);
-  box(m.red, 0, 0.764, 2.274, 1.553, 0.017, 0.014);
-  box(m.trim, 0, 0.961, 2.146, 1.76, 0.034, 0.138, 0.017);
+  box(m.red, 0, 0.763, 2.274, .73, 0.017, 0.014);
+  // Twin gold hood stripes, raised aerofoil and rear deck vents.
+  for(const s of [-1,1]){
+    surface(m.amber,3,42,(u,v)=>{
+      const {x:z,z:h}=body[Math.round(v*42)];
+      const x=.038+.097*u;
+      return [s*x,h+.026-.04*x,z];
+    });
+    box(m.trim,s*.561,1.052,2.036,.061,.289,.148,.011);
+    box(m.paint,s*.943,1.207,2.025,.046,.151,.375,.018);
+    for(let j=0;j<4;j++)box(m.trim,s*.44,.996-j*.005,1.631+j*.069,.38,.021,.033,.007);
+    box(m.amber,s*.936,.208,0,.017,.035,1.86);
+  }
+  box(m.trim,0,1.189,2.047,1.918,.067,.286,.028);
+  box(m.amber,0,1.224,2.17,1.878,.012,.026);
+
   for (const s of [-1, 1]) {
     box(m.trim, s * 0.532, 0.926, 2.136, 0.126, 0.074, 0.094, 0.014);
     box(m.black, s * 0.729, 0.497, 2.228, 0.135, 0.136, 0.032, 0.016);
@@ -248,8 +262,10 @@ function coupe(m) {
   for (const s of [-1, 1]) {
     box(m.black, s * 0.594, 0.6, -2.252, 0.496, 0.104, 0.055, 0.027, s * 0.14);
     box(m.light, s * 0.593, 0.61, -2.281, 0.434, 0.022, 0.01, 0, s * 0.14);
-    box(m.red, s * 0.6, 0.688, 2.27, 0.36, 0.016, 0.015);
-    for (let j = 0; j < 9; j++) box(m.red, s * (0.45 + j * 0.04), 0.72, 2.27, 0.014, 0.046, 0.016, 0, -s * 0.32);
+    for(const x of [.48,.66]){
+      add(m.red,new T.TorusGeometry(.062,.014,7,28),s*x,.711,2.286);
+      add(m.black,new T.CircleGeometry(.047,20),s*x,.711,2.288);
+    }
     box(m.alloy, s * 0.047, 0.699, 2.278, 0.126, 0.017, 0.01, 0, s * 0.6);
     box(m.red, s * 0.676, 0.4, 2.23, 0.209, 0.021, 0.023);
     for (const x of [0.59, 0.739]) {
@@ -266,7 +282,7 @@ function coupe(m) {
   ctx.fillStyle = '#131723';
   ctx.font = 'bold 72px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('WC  3D', 192, 72);
+  ctx.fillText('ROAM', 192, 72);
   const plate = new T.CanvasTexture(label);
   plate.colorSpace = T.SRGBColorSpace;
   box(m.trim, 0, 0.508, 2.23, 0.544, 0.15, 0.052, 0.024);
@@ -487,5 +503,17 @@ export function vehicle(photo) {
       renderer.autoClear = auto;
     }
   }
-  return { render, lighting };
+  function park(scene,p){
+    if(!p){
+      // Return the car to its own pass before rendering from the driver camera.
+      if(shell.parent!==scene)scene.add(shell,contact,cast);
+      return;
+    }
+    scene.add(shell,contact,cast);
+    shell.visible=contact.visible=cast.visible=true;
+    shell.position.set(p.x,0,p.z);shell.rotation.y=-p.yaw;
+    contact.position.set(p.x,.02,p.z);cast.position.set(p.x+.5,.012,p.z-.27);
+    contact.rotation.y=cast.rotation.y=-p.yaw;
+  }
+  return { render, lighting, park:(world,p)=>park(p?world:scene,p) };
 }
