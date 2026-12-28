@@ -322,20 +322,22 @@ function clockTower(world,group,cx,cz){
   for(let i=0;i<512;i+=32){
     c.fillStyle='#eccd90';c.fillRect(i,0,6,1024);
     c.fillStyle='#815833';c.fillRect(i+8,0,3,1024);
-    if(i%64===0){c.fillStyle='#413e3b';c.fillRect(i+13,519,26,459);}
+    if(i%64===0){c.fillStyle='#413e3b';c.fillRect(i+13,239,23,739);}
   }
-  for(const y of [7,47,476,520,610,720,840,958]){
+  for(const y of [7,49,224,260,355,466,520,610,720,840,958]){
     c.fillStyle='#513921';c.fillRect(0,y,512,14);
     c.fillStyle='#edc573';c.fillRect(0,y,512,6);
   }
-  c.save();c.translate(256,263);
+  // A 512 x 1024 texture covers a 12 x 69 metre wall. Correct its
+  // non-square texels so the clock reads as a circle on each side.
+  c.save();c.translate(256,142);c.scale(.84,.84*1024*12/(512*69));
   for(const [r,color] of [[210,'#523c25'],[201,'#ffce62'],[186,'#ecebd8']]){
     c.fillStyle=color;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fill();
   }
   c.fillStyle='#17212c';
   for(let i=0;i<60;i++){c.fillRect(-4,-181,8,i%5?12:36);c.rotate(Math.PI/30);}
   c.rotate(.9);c.fillRect(-7,-138,14,152);c.rotate(-1.95);c.fillRect(-8,-112,16,130);c.restore();
-  const face=new T.CanvasTexture(canvas);
+  const face=new T.CanvasTexture(canvas);face.anisotropy=4;
   const stone=new T.MeshBasicMaterial({map:face});
   const roof=new T.MeshBasicMaterial({color:0x343b3d}),gold=new T.MeshBasicMaterial({color:0xe9bc68});
   const tower=new T.Group();tower.position.set(x,0,z);tower.rotation.y=-.12;group.add(tower);
