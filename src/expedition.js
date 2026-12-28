@@ -9,17 +9,15 @@ const pretty=v=>Math.round(v).toLocaleString('en-US');
 const pointText=p=>Math.abs(p.lat).toFixed(3)+'°'+(p.lat>=0?'N':'S')+'  '+Math.abs(p.lon).toFixed(3)+'°'+(p.lon>=0?'E':'W');
 
 function weatherSystem(){
-  const canvas=byId('flakes'),ctx=canvas.getContext('2d');
   const select=byId('climate'),report=byId('forecast');
-  const particles=Array.from({length:1100},()=>[Math.random(),Math.random(),Math.random()]);
-  let last='',controller,conditions,clock=0;
+  let last='',controller,conditions;
   async function weather(p,key){
     controller?.abort();
     controller=new AbortController();
     last=key;conditions=null;report.textContent='Getting weather…';
     try{
       const url='https://api.open-meteo.com/v1/forecast?latitude='+p.lat.toFixed(3)+'&longitude='+p.lon.toFixed(3)+
-        '&current=temperature_2m,snowfall,rain,snow_depth,wind_speed_10m,wind_direction_10m,cloud_cover';
+        '&current=temperature_2m,snowfall,rain,snow_depth,wind_speed_10m,wind_direction_10m,cloud_cover,is_day,showers';
       const response=await fetch(url,{signal:controller.signal});
       if(!response.ok)throw Error('Weather unavailable');
       const body=await response.json();
@@ -32,45 +30,33 @@ function weatherSystem(){
   }
   select.onchange=()=>{
     conditions=null;last='';controller?.abort();
-    report.textContent=select.value==='winter'?'Simulated snowstorm':'';
+    report.textContent='';
     select.blur();
   };
-  function clear(){canvas.hidden=true;}
+  function clear(){controller?.abort();last="";conditions=null;report.textContent="";}
   function update(scene,p,dt){
     const live=select.value==='now',storm=select.value==='winter';
     const key=Math.round(p.lat*8)+'/'+Math.round(p.lon*8)+'/'+Math.floor(Date.now()/900000);
     if(live&&last!==key)weather(p,key);
     const c=live?conditions:null;
     const falling=storm||c?.snowfall>0;
-    const rain=!falling&&c?.rain>0;
+    const rain=!falling&&(select.value==='rain'||c?.rain>0||c?.showers>0);
     const winter=storm?1:c?limit((c.snow_depth||0)*5+(falling?.6:0),0,1):0;
     const baseline=Math.max(.25,5.25-4.95*Math.pow(Math.abs(p.lat)/86,1.53));
     scene.u.snowLine.value=storm?-.4:c?(c.elevation||0)/1000+c.temperature_2m/6.5:baseline;
     scene.u.winter.value=ease(scene.u.winter.value,winter,dt);
-    if(c)scene.u.clouds.value=limit((c.cloud_cover||0)/85,0,1);
-    if(falling)scene.u.clouds.value=1;
-    if((!falling&&!rain)||scene.panorama){clear();return;}
-    canvas.hidden=false;
-    const w=innerWidth,h=innerHeight;
-    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-    ctx.clearRect(0,0,w,h);
-    clock+=dt;
-    const wind=c?Math.sin((c.wind_direction_10m||0)*Math.PI/180)*-(c.wind_speed_10m||0)*4:52;
-    const fog=ctx.createLinearGradient(0,0,0,h);
-    fog.addColorStop(0,'rgba(192,211,228,.46)');
-    fog.addColorStop(.56,'rgba(177,201,223,.16)');
-    fog.addColorStop(1,'rgba(130,164,193,.06)');
-    ctx.fillStyle=fog;ctx.fillRect(0,0,w,h);
-    const amount=Math.min(particles.length,Math.round(w*h/1050));
-    for(let i=0;i<amount;i++){
-      const v=particles[i],scale=.2+v[2]*v[2];
-      v[0]=wrap(v[0]+(wind+28*Math.sin(clock*1.2+i))*scale*dt/w,1);
-      v[1]=wrap(v[1]+(rain?970:127)*scale*dt/h,1);
-      ctx.fillStyle='rgba(244,250,255,'+(.15+scale*(rain?.17:.5))+')';
-      const x=v[0]*w,y=v[1]*h;
-      if(rain)ctx.fillRect(x,y,.9,scale*15);
-      else{ctx.beginPath();ctx.arc(x,y,scale*2.15,0,Math.PI*2);ctx.fill();}
-    }
+    const cover=falling||rain||select.value==='overcast'?1:c?limit((c.cloud_cover-35)/62,0,1):0;
+    const u=scene.u;
+    u.evening.value=ease(u.evening.value,Number(select.value==='gold'),dt);
+    u.cloudBank.value=ease(u.cloudBank.value,cover,dt);
+    u.rainfall.value=Number(rain);
+    u.storm.value=ease(u.storm.value,falling?1:rain?.48:0,dt);
+    u.night.value=ease(u.night.value,Number(c?.is_day===0),dt);
+    const angle=(c?.wind_direction_10m??247)*Math.PI/180;
+    const velocity=(c?.wind_speed_10m??13)/3.6;
+    u.wind.value.set(-Math.sin(angle)*velocity,Math.cos(angle)*velocity);
+    scene.particles.visible=!!(falling||rain)&&!scene.panorama;
+    scene.particles.geometry.instanceCount=scene.quality==='low'?2300:6000;
   }
   return {clear,update};
 }
@@ -102,7 +88,7 @@ export function expedition(air,geo,renderer,settings,launch){
     const chunk={map,km,road:null};
     // Drive on the geographic Earth. The editor's synthetic contacts remain
     // in Simulation. No urban extrusions obstruct the fictional carriageway.
-    map.begin({ids:[],original:[p.lon,p.lat],type:'World drive'},settings.quality==='low'?'low':'medium')
+    map.begin({ids:[],original:[p.lon,p.lat],type:'World drive'},settings.quality)
       .catch(()=>{if(map.active)map.status('',false,true);});
     return chunk;
   }
@@ -134,6 +120,10 @@ export function expedition(air,geo,renderer,settings,launch){
     weather.clear();hud.hidden=true;root.classList.remove('driving');
     if(visit)launch({...geo.fromOriginal(p),original:[p.lon,p.lat]});
   }
+  byId('reduceHud').onclick=()=>{
+    const minimized=root.classList.toggle('cinema');
+    byId('reduceHud').textContent=minimized?'Show controls':'Hide controls';
+  };
   byId('worldDrive').onclick=start;
   byId('leaveDrive').onclick=()=>exit(false);
   byId('exploreDrive').onclick=()=>exit(true);
@@ -185,7 +175,7 @@ export function expedition(air,geo,renderer,settings,launch){
     return true;
   }
   function drive(dt){
-    if(!prepare(now)){weather.clear();return;}
+    if(!prepare(now))return;
     byId('roadLoad').hidden=true;
     if(!next&&distance-now.km>1.35)next=load(now.km+stretch);
     if(next&&distance-now.km>=stretch&&prepare(next)){
@@ -204,19 +194,19 @@ export function expedition(air,geo,renderer,settings,launch){
     const {map,road}=now;
     const p=position(distance);
     const cam=map.cam;
-    const back=[0,.023,.30][camera],rise=[.0021,.008,.155][camera];
+    const back=[0,.023,.30][camera],rise=[.00163,.007,.155][camera];
     const eye=road.sample(distance-back,side);
     const aim=road.sample(distance+[.067,.11,.235][camera],side);
-    eye.y+=rise;aim.y+=camera===0?.0017:.002;
+    eye.y+=rise;aim.y+=camera===0?-.0013:.002;
     eye.y=Math.max(eye.y,map.height(eye.x,eye.z)+.0016);
-    cam.fov=[68,60,53][camera];cam.near=camera===2?.0009:.00018;
+    cam.fov=[55,56,50][camera];cam.near=camera===2?.0009:.00018;
     cam.aspect=innerWidth/innerHeight;
     cam.position.copy(eye);
     cam.lookAt(aim);
     cam.rotateY(look);cam.rotateX(pitch);
     cam.updateProjectionMatrix();
     if(!hold){look=ease(look,0,dt*.65);pitch=ease(pitch,0,dt*.65);}
-    map.u.time.value+=dt;
+    map.u.time.value=air.u.time.value+=dt;
     map.u.clouds.value=settings.clouds?.75:0;
     weather.update(map,p,dt);
     renderer.render(map.group,cam);

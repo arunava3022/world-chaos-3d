@@ -1,3 +1,4 @@
+import { renderScale } from './resolution.js';
 import * as T from 'three';
 import { axis, DEG, X, Y, Z } from './planet.js';
 
@@ -23,12 +24,16 @@ export class View {
     this.pauseSpin = 0;
   }
   resize(settings) {
-    const cap = { low: 0.8, medium: 1.2, high: 2 }[settings.quality];
-    const budget = { low: 1150000, medium: 2400000, high: 5100000 }[settings.quality];
-    this.renderer.setPixelRatio(
-      Math.min(cap, devicePixelRatio, Math.sqrt(budget / innerWidth / innerHeight)),
-    );
-    this.renderer.setSize(innerWidth, innerHeight, false);
+    const scale=renderScale(innerWidth,innerHeight,devicePixelRatio,settings.quality,settings.resolution,this.renderer.capabilities.maxTextureSize);
+    this.renderer.setPixelRatio(scale);
+    this.renderer.setSize(innerWidth,innerHeight,false);
+    const canvas=this.renderer.domElement;
+    const picker=document.getElementById('pixels');
+    picker.value=settings.resolution||'auto';
+    for(const item of picker.options){
+      const name={auto:'Auto',1080:'1080p',1440:'1440p',2160:'4K'}[item.value];
+      item.textContent=item.selected?name+' · '+canvas.width+' × '+canvas.height:name;
+    }
     this.camera.aspect = innerWidth / innerHeight;
   }
   setMode(mode) {

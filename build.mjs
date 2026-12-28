@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { stops } from './src/route.js';
 import { portableHTML } from './src/portable.js';
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
@@ -14,7 +16,7 @@ await build({
 const types = { dat: 'application/octet-stream', webp: 'image/webp', png: 'image/png', woff2: 'font/woff2' };
 // Keep medium resolution starter tiles in the portable snapshot. Online
 // refinements and the server build still use the full resolution layers.
-function compactPack(bytes){
+function compactPack(bytes,region=null){
   const len=new DataView(bytes.buffer,bytes.byteOffset).getUint32(0,true);
   const index=JSON.parse(String.fromCharCode(...bytes.subarray(4,4+len)));
   let offset=len+4;
@@ -29,7 +31,11 @@ function compactPack(bytes){
     const cx=Math.round((lon+180)/360*2**14);
     const cy=Math.round((1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*2**14);
     const center=+x>=cx-lim&&+x<cx+lim&&+y>=cy-lim&&+y<cy+lim;
-    if(z==='12'||(z==='10'&&src==='ch')||(z==='14'&&center)){
+    const site=stops[region];
+    const focus=site && z==='12' &&
+      Math.abs(+x+.5-(site[1]+180)/360*4096)<.5 &&
+      Math.abs(+y+.5-(1-Math.asinh(Math.tan(site[2]*Math.PI/180))/Math.PI)*2048)<.5;
+    if(site ? focus : z==='12'||(z==='10'&&src==='ch')||(z==='14'&&center)){
       header[key]=size;
       blobs.push(bytes.subarray(offset,offset+size));
     }
@@ -52,7 +58,23 @@ for (const file of readdirSync('assets')) {
   if (process.env.COMPACT==='1' && ['alps.dat','manhattan.dat'].includes(file)){
     bytes=Buffer.from(compactPack(bytes));
   }
+  if(process.env.COMPACT==='1' && ['lake.webp','street.webp','weather.webp','rock.webp','road.webp','sky.webp','sunset.webp','overcast.webp'].includes(file)){
+    const size=file==='rock.webp'||file==='road.webp'?'640':'1536';
+    bytes=execFileSync('convert',['assets/'+file,'-resize',size+'x>','-quality','80','webp:-'],{maxBuffer:8000000});
+  }
   assets[file]='data:'+type+';base64,'+bytes.toString('base64');
+}
+// The web edition streams one region at a time. The portable build embeds
+// each pack individually so only the active one needs to be decoded.
+{
+  const starter=new Set(['0.dat','1.dat','10.dat','12.dat','31.dat']);
+  for(const file of readdirSync('assets/regions')){
+    if(process.env.COMPACT==='1'&&!starter.has(file))continue;
+    if(!file.endsWith('.dat'))continue;
+    const data=readFileSync('assets/regions/'+file);
+    const bytes=process.env.COMPACT==='1'?Buffer.from(compactPack(data,parseInt(file))):data;
+    assets['regions/'+file]='data:application/octet-stream;base64,'+bytes.toString('base64');
+  }
 }
 const read = (file) => readFileSync(file, 'utf8');
 const css = read('style.css').replace(

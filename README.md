@@ -10,6 +10,14 @@ Download [WORLD-CHAOS-3D.html](WORLD-CHAOS-3D.html) with GitHub’s **Download r
 
 To run from the project folder, start a static server with `python3 -m http.server 3000` and open `http://localhost:3000/`. A browser with hardware acceleration gives the best experience. Choose Low graphics in the main menu on slower devices.
 
+## Resolution and scenery
+
+Select **1080p**, **1440p** or **4K** below the weather menu. The picker shows the drawing buffer dimensions. At 16∶9, 4K uses 3840 × 2160 pixels. Other aspect ratios keep their proportions within the pixel budget. **Auto** adapts to the screen, graphics settings and GPU limits. A smaller physical screen will downsample the image. The source imagery has varying ground resolution.
+
+**Hide controls** clears the driving view. Try **Golden hour** at the Matterhorn, **Rainfall** near Zermatt and **Scenic** over the Ganges. Snow and rain move in a 3D volume with the camera and wind. Skies, lighting and road conditions are illustrative.
+
+The web build loads the nearest regional pack as needed. The full portable build includes local imagery, elevation and OpenStreetMap data for the areas around 34 of the 38 stops. Cape Town, the Antarctic coast, Madagascar and Mumbai require a connection for regional detail. Some outer tiles in the Kilimanjaro, Singapore and Uluru packs may also stream online. The smaller GitHub HTML includes starter layers for the Matterhorn, Zermatt, Varanasi, Kolkata and Manaus. Between stops, high detail can require a connection. Forests are generated inside mapped woodland areas at medium and high quality. Individual tree locations and heights are approximate.
+
 ## Use an older HTML copy
 
 In the downloadable edition, **Import maps** accepts a previous World Chaos 3D HTML file. Choose **Save game with upgraded maps** to download a new copy if the older file includes larger compatible Alpine or Midtown terrain packs. The game reads the two data archives locally. It ignores scripts, markup and unrelated assets from the previous file. Keep the previous version until you have opened the new one. Browser saves can be tied to a particular file.
@@ -25,7 +33,7 @@ Choose **World drive** in the aerial explorer. The fictional highway follows a c
 
 ## Water, mountains and weather
 
-OpenStreetMap water areas and lines are fetched independently of the Roads switch. The water animation uses line directions where available. Surface movement and reflections are simulated. Terrain detail varies with the underlying satellite and elevation coverage. Terrain shadows follow the displayed relief. The snow shader blends the imagery with elevation, slope and aspect.
+OpenStreetMap water areas and lines load from the regional packs or online tiles independently of the Roads switch. The water animation uses line directions where available. Surface movement and reflections are simulated. Terrain detail varies with the underlying satellite and elevation coverage. Terrain shadows follow the displayed relief. The snow shader blends the imagery with elevation, slope and aspect.
 
 Choose **Local weather** to request model estimates for the viewed area from [Open-Meteo](https://open-meteo.com/). This sends the rounded map center over the network and checks for updated conditions while traveling. **Snowstorm** simulates snowfall in any climate. Weather effects are visual estimates. The imagery and weather data can represent different dates.
 
@@ -99,10 +107,10 @@ A small neural network trained on real global relief predicts fine-scale roughne
 
 ## Development
 
-The compiled game and preprocessed assets are included. For development, install Node.js 22.12+ and run `npm ci`, `npm test` and `npm run build`. Use `COMPACT=1 npm run build` to recreate the smaller downloadable edition. Building updates game.js and writes the portable HTML to the parent directory. Copy that file back here to update the standalone snapshot in this repository. The tests exercise the included data, collision behavior, streaming terrain, location lookup, tunnel clearance, volcanic terrain and animal habitats.
+The compiled game and preprocessed assets are included. For development, install Node.js 22.12+ and run `npm ci`, `npm test` and `npm run build`. With ImageMagick installed, use `COMPACT=1 npm run build` to recreate the smaller downloadable edition. Building updates game.js and writes the portable HTML to the parent directory. Copy that file back here to update the standalone snapshot in this repository. The tests exercise the included data, collision behavior, streaming terrain, location lookup, tunnel clearance, volcanic terrain and animal habitats.
 
 - `src/survey.js` and `imagery.js` handle terrain, tile packs and camera movement. `streets.js` draws street data and place labels, `metropolis.js` builds Midtown `panorama.js` renders spherical views and `worldview.js` displays NASA GIBS imagery.
-- `tools/survey.py` rebuilds starter tiles with Pillow and NumPy. `tools/city.py` converts the NYC building data. `tools/places.py` builds the city index with pyshp. Run from the project root. The scripts cache source data in `../scratch`.
+- `tools/survey.py` rebuilds starter tiles with Pillow and NumPy. Run `python tools/regions.py` to rebuild the destination packs from the sources in NOTICE.txt. `tools/city.py` converts the NYC building data. `tools/places.py` builds the city index with pyshp. Run from the project root. The scripts cache source data in `../scratch`.
 - `src/main.js`, `view.js`, `ui.js` and `history.js` handle modes, input, camera transitions and saves.
 - `src/planet.js` and `shaders.js` implement the globe, overlap shading, day and night lighting, atmosphere and cloud layers.
 - `src/geography.js` finds contact areas, maps locations to source countries and runs the local relief model.

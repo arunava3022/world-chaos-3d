@@ -1,5 +1,6 @@
 // Tangent-space distances in km, web Mercator at the center latitude.
 import * as T from 'three';
+import { stops, distance } from './route.js';
 const circumference = 40075.017;
 const degree = Math.PI / 180;
 export function frame(lon, lat) {
@@ -46,6 +47,7 @@ export async function data(name) {
   return response.arrayBuffer();
 }
 async function archive(name) {
+  if (!stores.has(name) && stores.size>=5) stores.delete(stores.keys().next().value);
   if (!stores.has(name))
     stores.set(
       name,
@@ -60,7 +62,7 @@ async function archive(name) {
               result.set(
                 key,
                 new Blob([new Uint8Array(buf, cursor, len)], {
-                  type: key.startsWith('dem') ? 'image/png' : 'image/jpeg',
+                  type: key.startsWith('osm') ? 'application/x-protobuf' : key.startsWith('dem') ? 'image/png' : 'image/jpeg',
                 }),
               );
             cursor += len;
@@ -116,12 +118,32 @@ export async function retrieve(key, src, signal) {
     waiters.shift()?.();
   }
 }
+// Unexpected missing files still fall back through archive(). Skip known
+// online-only regions so offline browsers never request an absent pack.
+export const onlineRegions = [6,7,8,9];
+export function closestRegion(f){
+  let best=11,index=-1;
+  for(const [i,[,x,y]] of stops.entries()){
+    const d=distance([f.lon,f.lat],[x,y]);
+    if(d<best){best=d;index=i;}
+  }
+  return index;
+}
+export async function regionalPack(f){
+  const i=closestRegion(f);
+  const name='regions/'+i;
+  if(i<0 || onlineRegions.includes(i) || (window.localAssets&&!window.localAssets[name+'.dat'])) return localPack(f);
+  const [local,extra]=await Promise.all([localPack(f),archive(name)]);
+  const all=new Map([...local,...extra]);
+  all.regional=extra.size>0;
+  return all;
+}
 export function localPack(f) {
   if (Math.abs(f.lon - 7.6586) < 0.09 && Math.abs(f.lat - 45.9763) < 0.07) return archive('alps');
   if (Math.abs(f.lon + 73.983) < 0.08 && Math.abs(f.lat - 40.752) < 0.07) return archive('manhattan');
   return Promise.resolve(new Map());
 }
-export async function mosaic(f, pack, provider, zoom, n, signal) {
+export async function mosaic(f, pack, provider, zoom, n, signal, bundledOnly=false) {
   const scale = 2 ** zoom,
     x0 = Math.round(f.u * scale - n / 2),
     y0 = Math.round(f.v * scale - n / 2);
@@ -140,6 +162,7 @@ export async function mosaic(f, pack, provider, zoom, n, signal) {
       if (y < 0 || y >= scale) return;
       async function load(p) {
         const key = [p, zoom, x, y].join('-');
+        if (bundledOnly&&!pack.has(key)) return;
         const blob = pack.get(key) || (await retrieve(key, url(p, zoom, x, y), signal));
         if (signal.aborted) return;
         const img = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
@@ -189,6 +212,6 @@ export async function mosaic(f, pack, provider, zoom, n, signal) {
   }
   const texture = new T.CanvasTexture(canvas);
   texture.flipY = false;
-  texture.anisotropy = 4;
+  texture.anisotropy = 6;
   return { texture, bounds, tiles, zoom, usesEO };
 }

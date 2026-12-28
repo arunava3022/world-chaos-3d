@@ -16,7 +16,7 @@
   <div id="dive"></div>
 
   <section id="survey" aria-label="Aerial explorer">
-    <canvas id="flakes" hidden aria-hidden="true"></canvas>
+
     <canvas id="streetNames" hidden aria-hidden="true"></canvas>
     <div class="skybar">
       <button data-action="menu" id="earthBrand" title="World Chaos 3D main menu" data-icon="globe">World Chaos <b>3D</b></button>
@@ -31,10 +31,19 @@
     <div id="weatherPanel">
       <select id="climate" title="Snow and weather" aria-label="Weather effects">
         <option value="photo">Natural light</option>
+        <option value="gold">Golden hour</option>
+        <option value="overcast">Overcast</option>
+        <option value="rain">Rainfall</option>
         <option value="now">Local weather</option>
         <option value="winter">Snowstorm</option>
       </select>
-      <span id="forecast" role="status"></span>
+      <select id="pixels" aria-label="Render resolution" title="Render resolution">
+        <option value="auto">Auto</option>
+        <option value="1080">1080p</option>
+        <option value="1440">1440p</option>
+        <option value="2160">4K UHD</option>
+      </select>
+      <span id="forecast"  role="status"></span>
     </div>
     <div id="driver" hidden>
       <div id="windshield" aria-label="Drag to look around"></div>
@@ -45,6 +54,7 @@
         <button id="skipDrive">Next stop</button>
         <button id="exploreDrive">Explore here</button>
       </div>
+      <button id="reduceHud">Hide controls</button>
       <div id="dash">
         <div class="driveData">
           <div><span class="driveCap">World drive · Fictional highway</span>

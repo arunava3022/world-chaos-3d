@@ -46,7 +46,7 @@ async function init() {
   const scene = new T.Scene();
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: false,
+    antialias: settings.quality === "high",
     alpha: true,
     powerPreference: 'high-performance',
   });
@@ -336,6 +336,7 @@ async function init() {
     joystick = null;
   view.resize(settings);
   window.addEventListener('resize', () => view.resize(settings));
+  $('#pixels').onchange=e=>{option('resolution',e.target.value);e.target.blur();};
   $('#continents').innerHTML = lands
     .map(
       (land, i) => `<button data-action="select" data-i="${i}"><span>0${i + 1}</span>${land.name}</button>`,
@@ -477,7 +478,7 @@ async function init() {
     try {
       localStorage.setItem('world-chaos/options', JSON.stringify(settings));
     } catch {}
-    if (key === 'quality') view.resize(settings);
+    if (key === 'quality'||key==='resolution') view.resize(settings);
     reflect();
   }
   const actions = {

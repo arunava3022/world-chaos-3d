@@ -2132,7 +2132,7 @@ body[data-mode='survey'] :is(header, footer, .tools, #shade, #crosshair, #flare,
 #survey.driving > :is(.skybar,#skySources,#earthTools,#reading,#sourceLine,#streetNames),
 #survey.inside :is(#weatherPanel,#flowCredit,#worldDrive) { display:none }
 #survey.driving { backdrop-filter:none; background:linear-gradient(180deg,#03152553,transparent 22%,transparent 66%,#02111c93) }
-#flakes,#windshield { position: absolute; inset:0; width:100%; height:100%; pointer-events:none }
+#windshield { position: absolute; inset:0; width:100%; height:100%; pointer-events:none }
 #windshield { pointer-events:auto; cursor:grab; touch-action:none }
 #windshield:active { cursor:grabbing }
 #weatherPanel {
@@ -2209,3 +2209,24 @@ body[data-mode='survey'] :is(header, footer, .tools, #shade, #crosshair, #flare,
 #upgradeResult a { color:#adf0d8 }
 #survey #upgradeResult button { display:block; padding-top:8px; color:#ffcb9b; font-size:12px }
 #survey.driving #upgradeResult {display:none}
+
+#survey.driving { background:linear-gradient(180deg,#04172b30,transparent 15%,transparent 89%,#04172b33) }
+#survey.driving #weatherPanel { top:var(--pad) }
+#survey #pixels { font-size:12px; font-variant-numeric:tabular-nums }
+#survey #reduceHud { position:absolute; bottom:var(--pad); right:var(--pad) }
+#survey.driving.cinema :is(.driveData,.driveControls,.routeBar,.driveTop,#weatherPanel) { display:none }
+#survey.driving.cinema #dash { padding:4px 9px; width:auto; max-width:calc(100% - 160px); border:0; border-radius:8px; background:#08182399 }
+#survey.driving.cinema .attribution { margin:0 }
+@media(max-width:940px){
+  #survey.driving #weatherPanel { top:calc(var(--pad) + 49px); display:flex; flex-wrap:wrap; gap:5px }
+  #survey #reduceHud { bottom:calc(var(--pad) + 204px) }
+  #survey.driving.cinema #reduceHud { bottom:var(--pad) }
+}
+@media(max-width:720px){
+  #survey #pixels { height:32px; font-size:11px; padding:0 6px }
+  #survey.driving #weatherPanel { right:var(--pad) }
+  #survey #reduceHud { bottom:calc(var(--pad) + 182px) }
+}
+@media(max-height:530px){
+  #survey #reduceHud { bottom:calc(var(--pad) + 148px) }
+}
