@@ -23,41 +23,16 @@
           <linearGradient id="dashSkin" x2="0" y2="1">
             <stop stop-color="#545861"/><stop offset=".14" stop-color="#242933"/><stop offset=".43" stop-color="#101219"/><stop offset="1" stop-color="#080a0e"/>
           </linearGradient>
-          <linearGradient id="steel">
-            <stop stop-color="#585963"/><stop offset=".28" stop-color="#dadbd6"/><stop offset=".66" stop-color="#5a6269"/><stop offset="1" stop-color="#a6a8b0"/>
-          </linearGradient>
-          <pattern id="vents" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#07090d"/><rect width="7" height="2" fill="#323338"/></pattern>
         </defs>
         <path d="M0 0H1600V68Q899 0 0 66Z" fill="#17191c"/>
-        <path d="M0 0L20 0 132 669 64 700 0 309Z M1600 0H1580L1468 669 1536 700 1600 309Z" fill="url(#dashSkin)" stroke="#101214" stroke-width="10"/>
-        <path d="M42 672Q790 573 1558 672L1560 772H40Z" fill="#5c727d" stroke="#b7c1c8" stroke-width="3"/>
-        <path d="M0 673 Q750 592 1600 673V900H0Z" fill="url(#dashSkin)" stroke="#151920" stroke-width="11"/>
-        <path d="M0 711Q690 645 1600 699" fill="none" stroke="#8f8a82" stroke-dasharray="6 5" opacity=".57" stroke-width="2"/>
-        <path d="M0 768Q803 710 1600 742V758Q780 726 0 786Z" fill="url(#steel)"/>
-        <path d="M0 796Q740 744 1600 766" stroke="#ec8745" stroke-width="3" fill="none"/>
-        <rect x="1083" y="795" width="520" height="70" rx="15" fill="url(#vents)" stroke="#565b62" stroke-width="4"/>
+        <path d="M0 0L20 0 132 669 64 674 0 309Z M1600 0H1580L1468 669 1536 674 1600 309Z" fill="url(#dashSkin)" stroke="#101214" stroke-width="10"/>
       </svg>
-      <div class="instrument">
-        <div class="dial"><span id="driveGear">D</span><b id="streetKph">0</b><small>KM/H</small></div>
-        <svg id="rim" viewBox="0 0 400 400">
-          <defs>
-            <linearGradient id="leather" x2="0" y2="1"><stop stop-color="#494c51"/><stop offset=".1" stop-color="#191a20"/><stop offset=".45" stop-color="#08090b"/><stop offset="1" stop-color="#343539"/></linearGradient>
-          </defs>
-          <path d="M24 153L200 191 376 153 369 209 260 240 228 365H172L140 240 31 209Z" fill="url(#leather)" stroke="#080b10" stroke-width="4"/>
-          <path d="M47 198L145 224 200 265 255 224 353 198" fill="none" stroke="url(#steel)" stroke-width="9"/>
-          <circle cx="200" cy="200" r="178" fill="none" stroke="#08090a" stroke-width="39"/>
-          <circle cx="200" cy="200" r="178" fill="none" stroke="url(#leather)" stroke-width="34"/>
-          <circle cx="200" cy="200" r="162" fill="none" stroke="#b98d72" stroke-dasharray="3 3" opacity=".65"/>
-          <path d="M200 5V38" stroke="#ff8443" stroke-width="10"/>
-          <rect x="132" y="149" width="136" height="112" rx="42" fill="url(#leather)" stroke="#44474c" stroke-width="3"/>
-          <path d="M179 190L200 213 221 190 M184 208L200 226 216 208" fill="none" stroke="url(#steel)" stroke-width="5"/>
-        </svg>
-      </div>
     </div>
+    <div id="motorSpeed"><span id="driveGear">D</span><b id="streetKph">0</b><small>KM/H</small></div>
     <div id="motorBar">
       <button id="backStreet">‹ Exit</button>
       <select id="streetPlace" aria-label="Drive in a place"><option value="here" hidden>Map location</option></select>
-      <button id="streetView">Overview</button>
+      <button id="streetView" title="Change view (C)">Chase</button>
       <button id="streetLight">Sunset</button>
       <button id="tourStreet">Highway tour</button>
     </div>
@@ -66,7 +41,7 @@
       <div><strong id="streetName"></strong><small id="streetCoord"></small></div>
     </div>
     <div id="streetStatus" role="status" hidden></div>
-    <div id="motorTools"><button id="recenterStreet">Realign</button><button id="seeStreet">Aerial</button><button id="park">Pause</button></div>
+    <div id="motorTools"><button id="recenterStreet">Realign</button><button id="seeStreet">Aerial</button><button id="streetBlur" title="Speed-sensitive motion blur" aria-pressed="true">Blur · Auto</button><button id="park">Pause</button></div>
     <div id="pedals">
       <button data-pedal="left" aria-label="Steer left">‹</button><button data-pedal="right" aria-label="Steer right">›</button>
       <button data-pedal="brake">Brake / R</button><button data-pedal="gas">Gas</button>

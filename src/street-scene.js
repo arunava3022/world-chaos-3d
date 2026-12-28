@@ -133,11 +133,21 @@ function architecture(blocks,cx,cz,scene,uniforms,region,ctx,f){
     vertexShader:'attribute vec3 wall; attribute float seed; varying vec3 tint; varying float hash;'+vert.replace('tex=uv;','tex=uv; tint=wall; hash=seed;')});
   scene.add(new T.Mesh(g,mat));
 }
+// Street shaders store display RGB. Match this encoding for Three's basic
+// materials when the motion pass routes the scene through a linear target.
+function streetFinish(options){
+  const mat=new T.MeshBasicMaterial(options);
+  mat.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <colorspace_fragment>',
+      'gl_FragColor = sRGBTransferOETF( gl_FragColor );');
+  };
+  return mat;
+}
 function fixtures(group,lamps,rails,trees){
   const box=new T.BoxGeometry(),o=new T.Object3D();
   function batch(items,color){
     if(!items.length)return;
-    const b=new T.InstancedMesh(box,new T.MeshBasicMaterial({color}),items.length);
+    const b=new T.InstancedMesh(box,streetFinish({color}),items.length);
     items.forEach(([x,y,z,w,h,d,yaw],i)=>{
       o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,yaw,0);o.updateMatrix();b.setMatrixAt(i,o.matrix);
     });
@@ -338,8 +348,8 @@ function clockTower(world,group,cx,cz){
   for(let i=0;i<60;i++){c.fillRect(-4,-181,8,i%5?12:36);c.rotate(Math.PI/30);}
   c.rotate(.9);c.fillRect(-7,-138,14,152);c.rotate(-1.95);c.fillRect(-8,-112,16,130);c.restore();
   const face=new T.CanvasTexture(canvas);face.anisotropy=4;
-  const stone=new T.MeshBasicMaterial({map:face});
-  const roof=new T.MeshBasicMaterial({color:0x343b3d}),gold=new T.MeshBasicMaterial({color:0xe9bc68});
+  const stone=streetFinish({map:face});
+  const roof=streetFinish({color:0x343b3d}),gold=streetFinish({color:0xe9bc68});
   const tower=new T.Group();tower.position.set(x,0,z);tower.rotation.y=-.12;group.add(tower);
   function part(width,height,y,mat,top=width){
     const g=new T.CylinderGeometry(top/Math.SQRT2,width/Math.SQRT2,height,4,1,true,Math.PI/4);

@@ -42,6 +42,10 @@ World drive and local weather
   https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
   https://polyhaven.com/a/kloppenheim_06_puresky
   https://polyhaven.com/a/kloofendal_overcast_puresky
+  The baked car lighting probes in auto-city.dat and auto-sunset.dat
+  use Urban Street 01 and Venice Sunset from Poly Haven (CC0 1.0).
+  https://polyhaven.com/a/urban_street_01
+  https://polyhaven.com/a/venice_sunset
   The skies are illustrative. They were photographed at other locations.
 * Where included, assets/regions/*.dat carries original OpenStreetMap
   vector tiles from VersaTiles, distributed under ODbL 1.0.

@@ -1,3 +1,5 @@
+import {vehicle} from './vehicle.js';
+import {streetMotion} from './street-motion.js';
 import * as T from 'three';
 import {stops,distance} from './route.js';
 import {frame,archive,retrieve} from './imagery.js';
@@ -77,18 +79,28 @@ function free(w){
 }
 
 export function motor(renderer,settings,highway,explore){
-  let w,previous,active=false,paused=false,hold,look=0,refresh=0,overhead=false,dusk=false;
+  let w,previous,active=false,paused=false,hold,look=0,refresh=0,view=0,dusk=false,model;
+  const motion=streetMotion();
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let blur=!reduced.matches;
+  function blurState(){
+    el('streetBlur').textContent=blur?'Blur · Auto':'Blur · Off';
+    el('streetBlur').setAttribute('aria-pressed',String(blur));
+  }
+  el('streetBlur').onclick=()=>{blur=!blur;blurState();if(!blur)motion.reset();};
+  blurState();
   const keys=new Set(),panel=el('cockpit'),selector=el('streetPlace');
   for(const i of [...streetStops].sort((a,b)=>stops[a][0].localeCompare(stops[b][0])))selector.add(new Option(stops[i][0],i));
   const notice=msg=>{el('streetStatus').textContent=msg;el('streetStatus').hidden=!msg;};
   function light(){
     if(!w)return;
+    w.idle=false;model.lighting(dusk);
     w.uniforms.sky.value=photo(dusk?'sunset.webp':'sky.webp');
     w.uniforms.dusk.value=Number(dusk);
     el('streetLight').textContent=dusk?'Daylight':'Sunset';
   }
   async function go(index,point){
-    free(w);
+    free(w);motion.reset();
     const [,lon,lat]=stops[index],f=frame(...(point||[lon,lat]));
     selector.value=point?'here':String(index);
     selector.options[0].hidden=!point;
@@ -141,32 +153,35 @@ export function motor(renderer,settings,highway,explore){
     if(document.pointerLockElement)document.exitPointerLock();
     active=true;previous=document.body.dataset.mode;
     document.body.dataset.mode='motor';panel.hidden=false;
-    overhead=false;panel.classList.remove('overhead');el('streetView').textContent='Overview';
+    model??=vehicle(photo);
+    camera(new URLSearchParams(location.search).get('camera')==='chase'?1:0);
     const [index,km]=point?closest(point):[36,0];
     go(index,point&&km>.25?point:null);
   }
   function exit(){
     active=false;keys.clear();hold=null;panel.hidden=true;
-    document.body.dataset.mode=previous;free(w);w=null;
+    document.body.dataset.mode=previous;motion.reset();free(w);w=null;
   }
   function reset(){
     if(!w?.car)return;
-    w.car=w.network.spawn(w.car.x,w.car.z,w.car.yaw,w.left)||w.car;
+    w.idle=false;w.car=w.network.spawn(w.car.x,w.car.z,w.car.yaw,w.left)||w.car;
     look=0;refresh=0;notice('');
   }
   function pause(){
     if(!w?.car)return;
-    paused=!paused;el('park').textContent=paused?'Resume':'Pause';
+    w.idle=false;paused=!paused;el('park').textContent=paused?'Resume':'Pause';
     keys.clear();notice(paused?'Paused':'');
   }
-  function camera(){
-    overhead=!overhead;panel.classList.toggle('overhead',overhead);
-    el('streetView').textContent=overhead?'Cockpit':'Overview';
+  function camera(next=(view+1)%3){
+    if(w)w.idle=false;
+    view=next;look=0;hold=null;refresh=0;
+    panel.classList.toggle('outside',view!==0);
+    el('streetView').textContent=['Chase','Overview','Cockpit'][view];
   }
   selector.onchange=()=>{if(selector.value!=='here')go(+selector.value);selector.blur();};
   el('backStreet').onclick=exit;
   el('streetLight').onclick=()=>{dusk=!dusk;light();};
-  el('streetView').onclick=camera;
+  el('streetView').onclick=()=>camera();
   el('park').onclick=pause;el('recenterStreet').onclick=reset;
   el('tourStreet').onclick=()=>{exit();highway();};
   el('seeStreet').onclick=()=>{
@@ -195,7 +210,7 @@ export function motor(renderer,settings,highway,explore){
   }
   const glass=el('streetGlass');
   glass.onpointerdown=e=>{glass.setPointerCapture(e.pointerId);hold=e.clientX;};
-  glass.onpointermove=e=>{if(hold!=null){look=T.MathUtils.clamp(look+(e.clientX-hold)*.005,-1.55,1.55);hold=e.clientX;}};
+  glass.onpointermove=e=>{if(hold!=null){look=T.MathUtils.clamp(look+(e.clientX-hold)*.005,view===1?-Math.PI:-1.55,view===1?Math.PI:1.55);hold=e.clientX;}};
   glass.onlostpointercapture=()=>{hold=null;};
   function draw(dt){
     if(!w?.car)return;
@@ -209,15 +224,33 @@ export function motor(renderer,settings,highway,explore){
       if(hold==null)look*=Math.exp(-5*dt);
       w.uniforms.elapsed.value+=dt;
     }
+    // The water shader can idle at 12 Hz. Respond immediately to a pedal,
+    // steering, look input, a camera change or a drawing-buffer resize.
+    const canvas=renderer.domElement;
+    const idle=paused||(!keys.size&&!car.speed&&Math.abs(car.steer)<.001&&Math.abs(look)<.001&&hold==null);
+    const skip=idle&&w.idle&&hold==null&&w.bufferWidth===canvas.width&&w.bufferHeight===canvas.height&&w.wait>0;
+    w.idle=idle;w.wait=skip?w.wait-dt:1/12-dt;
+    w.bufferWidth=canvas.width;w.bufferHeight=canvas.height;
     const cam=w.cam;
-    if(w.hills)w.hills.material.uniforms.eye.value.set(car.x,car.z);
-    cam.aspect=innerWidth/innerHeight;
-    cam.fov=overhead?55:T.MathUtils.clamp(82/cam.aspect,66,89);
-    cam.position.set(car.x,overhead?138:1.55,car.z);
-    cam.rotation.set(overhead?-Math.PI*.5:-.047,-car.yaw+look,overhead?0:-car.steer*car.speed*.0018,'YXZ');
-    cam.updateProjectionMatrix();
-    renderer.render(w.scene,cam);
-    el('rim').style.transform='rotate('+(car.steer*112)+'deg)';
+    if(!skip){
+      if(w.hills)w.hills.material.uniforms.eye.value.set(car.x,car.z);
+      cam.aspect=innerWidth/innerHeight;
+      if(view===1){
+        const heading=car.yaw-look;
+        const back=7.14+Math.min(3,Math.max(0,1-cam.aspect)*6);
+        cam.position.set(car.x-Math.sin(heading)*back,2.41,car.z+Math.cos(heading)*back);
+        cam.rotation.set(-.105,-heading,0,'YXZ');
+        cam.fov=T.MathUtils.clamp(66/cam.aspect,53,72);
+      }else{
+        cam.fov=view===2?55:T.MathUtils.clamp(82/cam.aspect,66,89);
+        cam.position.set(car.x,view===2?138:1.55,car.z);
+        cam.rotation.set(view===2?-Math.PI*.5:-.047,-car.yaw+look,view===2?0:-car.steer*car.speed*.0018,'YXZ');
+      }
+      cam.updateProjectionMatrix();
+      motion.draw(renderer,w,view,dt,blur&&!paused);
+      const gear=paused?'P':car.speed<0?'R':'D';
+      model.render(renderer,cam,car,view===0,keys.has('brake'),gear,paused?0:dt);
+    }
     refresh-=dt;if(refresh>0)return;
     refresh=.13;
     stream(w);

@@ -2276,13 +2276,11 @@ body[data-mode='motor'] > :not(#cockpit,#planet,#space,script,#mapBackup) {displ
 #streetGlass {cursor:grab;touch-action:none}
 #streetGlass:active {cursor:grabbing}
 .interior {pointer-events:none;overflow:hidden}
-.overhead .interior {display:none}
-.instrument {position:absolute;left:42%;top:69%;width:min(47vw,52vh);aspect-ratio:1;transform:translateX(-50%);font-size:min(4.7vw,5.2vh)}
-#rim {width:100%;position:absolute;inset:0;filter:drop-shadow(0 6px 5px #000a)}
-.dial {position:absolute;top:14%;left:18%;width:64%;height:34%;border:.15em solid #282e34;border-radius:48% 48% 13% 13%;box-shadow:0 -5px 0 #56585c,0 -15px 18px #0007,inset 0 9px 12px black;background:radial-gradient(ellipse at bottom,#193646,#04090f 74%);display:flex;align-items:center;justify-content:center;gap:.23em}
-.dial b {font:1.33em Raj;line-height:1;color:white}
-.dial small,.dial span {font:.27em Mono,monospace;color:#afdef0}
-.dial span {border:1px solid #ff9854;color:#ff9854;padding:.16em .36em;border-radius:4px}
+.outside .interior,#motorSpeed {display:none}
+.outside #motorSpeed {position:absolute;bottom:6%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:4px 13px;border-radius:16px;background:#071522ec;pointer-events:none}
+#motorSpeed b {font:30px Raj;line-height:1;color:white}
+#motorSpeed small,#driveGear {font:10px Mono;color:#afdef0}
+#driveGear {color:#ff9854}
 #motorBar,#motorTools,#pedals {position:absolute;display:flex;gap:6px}
 #motorBar {left:var(--gap);top:var(--gap);max-width:calc(100% - 2 * var(--gap));flex-wrap:wrap}
 #cockpit :is(button,select) {border-radius:22px; background:#0b1824e8;color:white;border:1px solid #ffffff40;font:13px Space,Arial,sans-serif;height:39px;padding:0 14px;cursor:pointer;letter-spacing:0;text-transform:none;box-shadow:0 2px 9px #020a1426}
@@ -2322,7 +2320,7 @@ body[data-mode='motor'] > :not(#cockpit,#planet,#space,script,#mapBackup) {displ
  #streetCoord {display:none}
  #motorTools {bottom:26%;right:12px;flex-direction:column;gap:4px}
  #cockpit #motorTools button {height:29px;font-size:10px}
- .instrument {width:68vw;left:50%;font-size:6.8vw;top:71%}
+ .outside #motorSpeed {gap:4px;padding:4px 7px;bottom:12%}
  .windframe {width:130%;left:-15%}
  #streetStatus {width:75%;top:52%}
  #pedals {bottom:4%}
