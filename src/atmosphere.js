@@ -3,12 +3,13 @@ import * as T from 'three';
 // Shared by the aerial camera and both rolling drive windows. Photo textures
 // are display-referred, like the orthophotos in the terrain fragment shader.
 const images=new Map();
-export function materialMaps(){
+export function materialMaps(highway){
   const result={};
   for(const [uniform,file] of Object.entries({
     daySky:'sky.webp',lateSky:'sunset.webp',greySky:'overcast.webp',
     asphalt:'road.webp',rockMap:'rock.webp',
   })){
+    if(uniform==='asphalt'&&!highway)continue;
     if(!images.has(file)){
       const tex=new T.TextureLoader().load(window.localAssets?.[file]||'assets/'+file);
       tex.wrapS=T.RepeatWrapping;

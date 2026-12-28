@@ -101,7 +101,7 @@ export async function waterLayer(f,signal,pack,trees,side=768,localOnly=false){
     for(let i=0;i<water.length;i++)water[i]=pixels.data[i*4+3]>164?1:0;
   }
   const map=new T.CanvasTexture(canvas);
-  map.flipY=false;map.anisotropy=8;
+  map.flipY=false;map.anisotropy=2;
   return {map,water,cover:trees?cover:null,bounds:new T.Vector3(...f.offset(left/n,top/n),3*f.span/n)};
 }
 
@@ -111,7 +111,7 @@ dry.needsUpdate=true;
 export class Landscape extends Survey {
   constructor(geo,renderer,status){
     super(geo,renderer,status);
-    Object.assign(this.u,materialMaps(),{
+    Object.assign(this.u,{
       wind:{value:new T.Vector2()},
       waterways:{value:dry},waterRect:{value:new T.Vector3(0,0,1)},
       earthMap:{value:geo.planet.meshes[0].material.uniforms.daylight.value},
@@ -145,6 +145,7 @@ export class Landscape extends Survey {
   }
   close(){
     this.removeTrees();
+    clearTimeout(this.shadowJob);
     this.cover=null;
     this.waterPixels=null;
     this.pack=null;
@@ -152,6 +153,7 @@ export class Landscape extends Survey {
     super.close();
   }
   async begin(site,quality,custom=null){
+    if(!this.u.daySky)Object.assign(this.u,materialMaps(this.highway));
     this.coarse=false;
     const loading=super.begin(site,quality,custom);
     const token=this.serial,signal=this.abort.signal;
@@ -160,7 +162,7 @@ export class Landscape extends Survey {
     this.u.snowLine.value=Math.max(.25,5.25-4.95*Math.pow(Math.abs(lat)/86,1.53));
     if(!this.highway){
       // Display the bundled global relief even when a tile request stalls.
-      this.coarse=true;this.rebuild=true;
+      this.coarse=true;
       this.status('Loading regional detail…',false);
     }
     const timeout=setTimeout(()=>{
@@ -177,7 +179,7 @@ export class Landscape extends Survey {
       this.status(this.border?'Simulated terrain and drainage':'Global relief · Local imagery unavailable',false);
     }
     if(this.coarse||this.border)return;
-    waterLayer(this.f,signal,this.pack,this.highway&&quality!=="low",quality==='low'?512:768).then(layer=>{
+    waterLayer(this.f,signal,this.pack,this.highway&&quality!=="low",quality==='low'?320:quality==='medium'?512:768).then(layer=>{
       if(!layer)return;
       if(this.serial!==token){layer.map.dispose();return;}
       this.u.waterways.value=layer.map;
@@ -185,7 +187,10 @@ export class Landscape extends Survey {
       this.cover=layer.cover;
       this.waterPixels=layer.water;
       if(!this.rebuild){
-        this.levelRivers();
+        if(this.levelRivers()){
+          this.surface.geometry.computeVertexNormals();
+          this.surface.geometry.computeBoundingSphere();
+        }
         this.plantTrees();
       }
     });
@@ -226,11 +231,11 @@ export class Landscape extends Survey {
     }
     smoothWater(pos,mask);
     pos.needsUpdate=true;
-    g.computeVertexNormals();g.computeBoundingSphere();
+    return true;
   }
   displace(){
     super.displace();
-    this.levelRivers();
+    clearTimeout(this.shadowJob);
     this.plantTrees();
     if(this.border){
       const span=Math.min(25,this.f.span/1260);
@@ -247,21 +252,34 @@ export class Landscape extends Survey {
     const n=this.quality==='high'?224:128;
     const span=Math.min(this.f.span/1100,20),pixels=new Uint8Array(n*n*4);
     const step=span/n;
-    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-      const x=(i+.5-n/2)*step,z=(j+.5-n/2)*step;
-      const y=this.height(x,z);
-      let shade=0;
-      for(let d=.6*step;d<4.1&&shade<1;d*=1.52){
-        const delta=this.height(x-.72*d,z+.41*d)-y-d;
-        shade=Math.max(shade,delta/(.012+d*.09));
+    // Yield between small groups of scanlines. A new region, DEM update
+    // or exit cancels the previous job before it can publish stale shading.
+    let j=0;
+    const bake=()=>{
+      const until=performance.now()+5;
+      for(;j<n;j++){
+        if(performance.now()>until){
+          this.shadowJob=setTimeout(bake,0);
+          return;
+        }
+        for(let i=0;i<n;i++){
+          const x=(i+.5-n/2)*step,z=(j+.5-n/2)*step;
+          const y=this.height(x,z);
+          let shade=0;
+          for(let d=.6*step;d<4.1&&shade<1;d*=1.52){
+            const delta=this.height(x-.72*d,z+.41*d)-y-d;
+            shade=Math.max(shade,delta/(.012+d*.09));
+          }
+          pixels[(j*n+i)*4]=Math.min(1,shade)*255;
+        }
       }
-      pixels[(j*n+i)*4]=Math.min(1,shade)*255;
-    }
-    if(this.u.reliefShadow.value!==dry)this.u.reliefShadow.value.dispose();
-    const tex=new T.DataTexture(pixels,n,n);
-    tex.magFilter=tex.minFilter=T.LinearFilter;
-    tex.needsUpdate=true;
-    this.u.reliefShadow.value=tex;
-    this.u.shadeRect.value.set(-span*.5,-span*.5,span);
+      if(this.u.reliefShadow.value!==dry)this.u.reliefShadow.value.dispose();
+      const tex=new T.DataTexture(pixels,n,n);
+      tex.magFilter=tex.minFilter=T.LinearFilter;
+      tex.needsUpdate=true;
+      this.u.reliefShadow.value=tex;
+      this.u.shadeRect.value.set(-span*.5,-span*.5,span);
+    };
+    this.shadowJob=setTimeout(bake,0);
   }
 }

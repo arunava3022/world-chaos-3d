@@ -88,6 +88,12 @@ export function settingsPanel(settings) {
     ['medium', 'Medium'],
     ['high', 'High'],
   ])}</div>
+  <div class="setting resolution">Resolution ${options('resolution', [
+    ['auto', 'Auto'],
+    ['1080', '1080p'],
+    ['1440', '1440p'],
+    ['2160', '4K'],
+  ])}</div>
   <div class="setting">Cloud layer ${options('clouds', toggle)}</div>
   <div class="setting">Auto-rotate menu ${options('spin', toggle)}</div>
   <div class="setting">Sound effects ${options('sound', toggle)}</div>

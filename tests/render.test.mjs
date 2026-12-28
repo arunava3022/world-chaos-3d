@@ -1,4 +1,4 @@
-import {renderScale} from '../src/resolution.js';
+import {renderScale, FrameBudget} from '../src/resolution.js';
 import {closestRegion,frame,regionalPack} from '../src/imagery.js';
 import {stops,position,milestones} from '../src/route.js';
 import {meshHeight} from '../src/forest.js';
@@ -109,4 +109,22 @@ test('River elevation smoothing leaves dry islands and shore heights alone',()=>
   smoothWater({getY:i=>h[i],setY:(i,y)=>h[i]=y},mask);
   assert.ok(h[7]<.17&&h[6]>.1);
   assert.ok(Math.abs(h[12]-.6)<1e-6);
+});
+
+test('Auto starts at the screen size and responds to sustained frame pressure only',()=>{
+  const auto = new FrameBudget();
+  assert.equal(renderScale(960,540,1,'high','auto'),1);
+  auto.sample(.6);
+  for(let i=0;i<12;i++)auto.sample(.016);
+  assert.equal(auto.factor,1);
+  for(let i=0;i<10;i++)auto.sample(.048);
+  assert.equal(auto.factor,.75);
+  assert.equal(renderScale(960,540,1,'medium','auto',8192,auto.factor),.75);
+  for(let i=0;i<80;i++)auto.sample(.065);
+  assert.equal(auto.factor,.5);
+  for(const target of [1080,1440,2160]){
+    assert.equal(renderScale(960,540,1,'medium',target,8192,auto.factor)*540,target);
+  }
+  for(let i=0;i<800;i++)auto.sample(.016);
+  assert.equal(auto.factor,1);
 });

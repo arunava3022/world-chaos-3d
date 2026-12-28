@@ -10,9 +10,11 @@ Download [WORLD-CHAOS-3D.html](WORLD-CHAOS-3D.html) with GitHub’s **Download r
 
 To run from the project folder, start a static server with `python3 -m http.server 3000` and open `http://localhost:3000/`. A browser with hardware acceleration gives the best experience. Choose Low graphics in the main menu on slower devices.
 
+The game opens at the globe menu. **Explore Earth** opens the aerial explorer, **Create world** opens the continent editor and **Enter world** visits your current planet. **Simulation** opens the terrain with local drives, animals and volcanoes where available. **World drive** starts the highway directly. The web edition also accepts `?view=earth` or `?view=drive` to open those modes directly.
+
 ## Resolution and scenery
 
-Select **1080p**, **1440p** or **4K** below the weather menu. The picker shows the drawing buffer dimensions. At 16∶9, 4K uses 3840 × 2160 pixels. Other aspect ratios keep their proportions within the pixel budget. **Auto** adapts to the screen, graphics settings and GPU limits. A smaller physical screen will downsample the image. The source imagery has varying ground resolution.
+Select **1080p**, **1440p** or **4K** in **Settings** or below the weather menu. The picker shows the drawing buffer dimensions. At 16∶9, 4K uses 3840 × 2160 pixels. Other aspect ratios keep their proportions within the pixel budget. **Auto** adjusts the 3D drawing buffer to sustained changes in frame rate. Text and controls stay at screen resolution. New installations use Medium graphics. The game keeps existing graphics preferences. A smaller physical screen will downsample the image. The source imagery has varying ground resolution.
 
 **Hide controls** clears the driving view. Try **Golden hour** at the Matterhorn, **Rainfall** near Zermatt and **Scenic** over the Ganges. Snow and rain move in a 3D volume with the camera and wind. Skies, lighting and road conditions are illustrative.
 
@@ -24,7 +26,7 @@ In the downloadable edition, **Import maps** accepts a previous World Chaos 3D H
 
 ## World drive
 
-Choose **World drive** in the aerial explorer. The fictional highway follows a continuous loop of approximately 90,489 km between 38 stops on the original geography. The drive starts in the Alps. Use the stop selector to jump to the Nile, Ganges, Amazon, Himalayas or Antarctic coast. The route crosses oceans on simulated viaducts. Keep **Roads** in the explorer for the separate OpenStreetMap street overlay.
+Choose **World drive** in the main menu or aerial explorer. The fictional highway follows a continuous loop of approximately 90,489 km between 38 stops on the original geography. The drive starts in the Alps. Use the stop selector to jump to the Nile, Ganges, Amazon, Himalayas or Antarctic coast. The route crosses oceans on simulated viaducts. Keep **Roads** in the explorer for the separate OpenStreetMap street overlay.
 
 - Use A and D or the steering buttons to change lanes. W accelerates, S brakes, Space pauses. The vehicle follows the road automatically.
 - Drag to look around. C or the camera button cycles through Driver, Chase and Scenic. The speed menu includes accelerated travel.
@@ -33,7 +35,7 @@ Choose **World drive** in the aerial explorer. The fictional highway follows a c
 
 ## Rivers and graphics recovery
 
-Use **Rivers** to choose an aerial view. The web edition can open directly at `?river=ganges`, `?river=nile` or `?river=hooghly`. Add `&map=1` to open the lightweight satellite map without WebGL. Drag to pan and use + or − to zoom. A graphics interruption switches to this map until the browser restores 3D. **Reload in 3D** reloads the page with lower graphics settings. Reloading discards unsaved changes.
+Use **Rivers** to choose an aerial view. The web edition can open directly at `?river=ganges`, `?river=nile` or `?river=hooghly`. Add `&map=1` to open the lightweight satellite map without WebGL. Drag to pan and use + or − to zoom. A graphics interruption switches to this map until the browser restores 3D. **3D main menu** reloads the game at the globe with a reduced initial render scale. Reloading discards unsaved changes.
 
 On the original Earth, riverbanks and islands use mapped geometry. Current direction is estimated from nearby mapped lines and is a visual effect. In a collision, the game instead routes water downhill across the newly raised terrain. Closed basins trap water and tributaries grow wider as their catchment grows.
 
@@ -45,7 +47,7 @@ Choose **Local weather** to request model estimates for the viewed area from [Op
 
 ## Where to start
 
-- The opening flight looks over the Matterhorn. Choose **AI ground view** to look around an imagined alpine lake. The arrow beside the mountain name takes you to Midtown Manhattan. Try the ground view again for a street panorama.
+- The first **Explore Earth** view looks over the Matterhorn. Choose **AI ground view** to look around an imagined alpine lake. The arrow beside the mountain name takes you to Midtown Manhattan. Try the ground view again for a street panorama.
 - **Search Earth** accepts place names from a local index of 7,342 Natural Earth locations, decimal coordinates and Google Maps, Google Earth and NASA Worldview links that include coordinates. Try Kolkata, Mount Fuji or Venice. The search also includes wildlife and volcano trips.
 - **NASA Worldview** opens a satellite map centered on your location. Choose a date for daily NOAA-20 VIIRS or Aqua MODIS imagery. The date starts three days back to allow for processing. Blue Marble and the 2012 city lights are fixed composites. Drag or zoom the map and choose **Explore in 3D** to fly to the center. Daily imagery can show clouds or gaps in orbital coverage.
 - **Google Earth ↗** opens Google Earth in a new tab at the same coordinates on the original planet. **Worldview ↗** opens NASA’s full viewer. Both require an internet connection.

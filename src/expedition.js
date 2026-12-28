@@ -33,7 +33,7 @@ function weatherSystem(){
     report.textContent='';
     select.blur();
   };
-  function clear(){controller?.abort();last="";conditions=null;report.textContent="";}
+  function clear(){if(!controller&&!report.textContent)return;controller?.abort();controller=null;last="";conditions=null;report.textContent="";}
   function update(scene,p,dt){
     const live=select.value==='now',storm=select.value==='winter';
     const key=Math.round(p.lat*8)+'/'+Math.round(p.lon*8)+'/'+Math.floor(Date.now()/900000);
@@ -76,7 +76,7 @@ export function expedition(air,geo,renderer,settings,launch){
     if(!chunk)return;
     const map=chunk.map;
     chunk.road?.dispose();map.close();
-    map.surface.geometry.dispose();map.surface.material.dispose();
+    map.surface.material.dispose();
     for(const mesh of map.group.children)if(mesh!==map.surface){
       mesh.geometry?.dispose();mesh.material?.dispose();
     }
@@ -105,7 +105,11 @@ export function expedition(air,geo,renderer,settings,launch){
     paused=v;
     byId('halt').textContent=paused?'Resume':'Pause';
   }
+  let returnMode;
   function start(){
+    if(active)return;
+    returnMode=document.body.dataset.mode;
+    document.body.dataset.mode='survey';
     active=true;
     root.classList.add('driving');
     hud.hidden=false;
@@ -118,6 +122,9 @@ export function expedition(air,geo,renderer,settings,launch){
     const p=position(distance);
     active=false;keys.clear();free(now);free(next);now=next=null;
     weather.clear();hud.hidden=true;root.classList.remove('driving');
+    root.classList.remove('cinema');
+    byId('reduceHud').textContent='Hide controls';
+    document.body.dataset.mode=returnMode;
     if(visit)launch({...geo.fromOriginal(p),original:[p.lon,p.lat]});
   }
   byId('reduceHud').onclick=()=>{
@@ -225,7 +232,7 @@ export function expedition(air,geo,renderer,settings,launch){
   return {
     get active(){return active;},
     get map(){return now?.map;},
-    drive,
+    start,drive,
     update(dt){
       if(!air.active){weather.clear();return;}
       const [lon,lat]=air.f.coords(air.x,air.z);

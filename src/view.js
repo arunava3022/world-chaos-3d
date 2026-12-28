@@ -1,4 +1,4 @@
-import { renderScale } from './resolution.js';
+import { renderScale, FrameBudget } from './resolution.js';
 import * as T from 'three';
 import { axis, DEG, X, Y, Z } from './planet.js';
 
@@ -9,6 +9,7 @@ export class View {
   constructor(planet, renderer) {
     this.planet = planet;
     this.renderer = renderer;
+    this.performance = new FrameBudget();
     this.camera = new T.PerspectiveCamera(32, 1, 0.002, 60);
     this.ray = new T.Raycaster();
     this.ball = new T.Sphere(new T.Vector3(), 1);
@@ -24,7 +25,7 @@ export class View {
     this.pauseSpin = 0;
   }
   resize(settings) {
-    const scale=renderScale(innerWidth,innerHeight,devicePixelRatio,settings.quality,settings.resolution,this.renderer.capabilities.maxTextureSize);
+    const scale=renderScale(innerWidth,innerHeight,devicePixelRatio,settings.quality,settings.resolution,this.renderer.capabilities.maxTextureSize,this.performance.factor);
     this.renderer.setDrawingBufferSize(innerWidth,innerHeight,scale);
     const canvas=this.renderer.domElement;
     const picker=document.getElementById('pixels');

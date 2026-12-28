@@ -49,11 +49,14 @@ async function init() {
   document.addEventListener('click', queue);
   const canvas = $('#planet'),
     dialog = $('#modal');
-  const settings = { quality: 'high', sound: true, clouds: true, spin: true };
+  const settings = { quality: 'medium', resolution: 'auto', sound: true, clouds: true, spin: true };
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem('world-chaos/options')));
   } catch {}
-  if(params.get('safe')==='1')Object.assign(settings,{quality:'low',resolution:'auto'});
+  // Safe launch and graphics recovery are session overrides. Never store
+  // them over the user's quality preference when toggling sound, etc.
+  const preferences = {...settings};
+  if(params.get('safe')==='1') settings.resolution='auto';
   const scene = new T.Scene();
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -82,9 +85,10 @@ async function init() {
   const [planet, data] = await Promise.all([createPlanet(scene), loadGeology()]);
   const history = new WorldHistory(planet);
   const view = new View(planet, renderer);
+  if(params.get('safe')==='1') view.performance.reduce();
   const root = planet.root;
   const geography = new Geography(planet, data);
-  const world = new Wilderness(geography, renderer);
+  let world;
   const air = new Survey(geography, renderer, (message, busy, failed) => {
     $('#survey').classList.toggle('waiting', !!busy || !!failed);
     $('#mapStatus').textContent = failed
@@ -102,7 +106,7 @@ async function init() {
   canvas.addEventListener('webglcontextrestored',()=>{
     // Three.js rebuilds its GL state before this handler. Re-upload buffers
     // with a smaller footprint and keep the live editor and camera intact.
-    settings.resolution='auto';settings.quality='low';
+    settings.resolution='auto';view.performance.reduce();
     view.resize(settings);
     if(activeMap())activeMap().rebuild=true;
     failed=false;
@@ -306,7 +310,9 @@ async function init() {
       .multiply(root.quaternion);
   }
   function groundStart() {
+    world ??= new Wilderness(geography, renderer);
     world.begin(sites[siteIndex], settings.quality);
+    $('#dive').style.opacity = 0;
     descending = false;
     ground = true;
     $('#km').textContent = world.pose.y.toFixed(2);
@@ -525,13 +531,22 @@ async function init() {
   function option(key, value) {
     settings[key] = value;
     try {
-      localStorage.setItem('world-chaos/options', JSON.stringify(settings));
+      preferences[key] = value;
+      localStorage.setItem('world-chaos/options', JSON.stringify(preferences));
     } catch {}
-    if (key === 'quality'||key==='resolution') view.resize(settings);
+    if (key === 'quality'||key==='resolution') {
+      view.performance.reset();
+      view.resize(settings);
+    }
     reflect();
   }
   const actions = {
     aerial: () => launch(destination(tours[trip])),
+    highway: () => drive.start(),
+    simulate: () => {
+      mode('explore');
+      groundStart();
+    },
     tourNext: () => launch(destination(tours[(trip + 1) % tours.length])),
     worldview: () => worldview(air.f.coords(air.x, air.z)),
     streets: (b) => {
@@ -689,7 +704,7 @@ async function init() {
     b.blur();
     if (b.dataset.option) {
       const { option: key, value } = b.dataset;
-      option(key, key === 'quality' ? value : value === 'true');
+      option(key, key === 'quality' || key === 'resolution' ? value : value === 'true');
       settingsPanel(settings);
     } else actions[b.dataset.action]?.(b);
     if (settings.sound) clickSound();
@@ -830,6 +845,7 @@ async function init() {
     const k = e.code;
     if (k === 'Escape' && !document.pointerLockElement && !e.repeat) {
       if (air.panorama) actions.panorama();
+      else if (air.active) mode('menu');
       else if (picking) pin();
       else if (view.flying) mode('edit');
       else if (view.mode === 'edit') mode('menu');
@@ -871,7 +887,10 @@ async function init() {
   function render(now) {
     const dt = Math.min(0.65, Math.max(0, (now - last) * 0.001));
     last = now;
-    if (!failed && !dialog.open && !$('#worldview').open) {
+    if (!failed && !dialog.open && !$('#worldview').open && !document.hidden) {
+      if ((!settings.resolution || settings.resolution === 'auto') &&
+          !(air.active && !air.loaded) && !(drive.active && !drive.map.loaded) &&
+          view.performance.sample(dt)) view.resize(settings);
       elapsed += dt;
       if (descending && view.flight >= 0.93) launch(sites[siteIndex]);
       const delta=Math.min(dt,.18);
@@ -887,12 +906,11 @@ async function init() {
         world.fly(Math.min(0.22, dt), view, settings);
         refreshTrip();
         world.render();
-        $('#dive').style.opacity = 1 - T.MathUtils.smoothstep(world.timer, 0, 0.72);
         km.textContent = world.pose.y.toFixed(2);
         flare.style.opacity = 0;
       } else {
         view.update(dt, settings, !!drag);
-        if (descending) $('#dive').style.opacity = T.MathUtils.smoothstep(view.flight, 0.68, 0.93);
+        if (descending) $('#dive').style.opacity = .25 * T.MathUtils.smoothstep(view.flight, 0.68, 0.93);
         updateSite();
         planet.update(elapsed, dt, view.edit, view.flight, selected, hover, settings);
         const { x, y, r } = view.frame;
@@ -912,13 +930,14 @@ async function init() {
   reflect();
   document.removeEventListener('click', queue);
   const river=requestedRiver();
-  const loading=launch(river?riverSite(river):destination(tours[0]));
-  $('#loadMessage').textContent='Loading terrain…';
-  // Start rendering before waiting for the full set of remote tiles.
-  await Promise.race([loading,new Promise(resolve=>setTimeout(resolve,3000))]);
-  frame(performance.now());
+  // Keep the globe, editor and simulation independent of regional downloads.
+  // A river link still goes straight to the requested camera.
   $('#loading').hidden = true;
-  firstAction?.click();
+  if (firstAction) firstAction.click();
+  else if (river) launch(riverSite(river));
+  else if (params.get('view')==='earth') actions.aerial();
+  else if (params.get('view')==='drive') drive.start();
+  requestAnimationFrame(frame);
 }
 init().catch((error) => {
   console.error(error);

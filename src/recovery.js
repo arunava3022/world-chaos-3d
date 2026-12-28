@@ -1,5 +1,5 @@
 import { frame, regionalPack, mosaic, sheetFor } from './imagery.js';
-import { rivers, requestedRiver, riverId } from './river-view.js';
+import { rivers, requestedRiver } from './river-view.js';
 import { waterLayer } from './landscape.js';
 
 // A separate, CPU-backed canvas survives loss of the WebGL drawing buffer.
@@ -51,7 +51,8 @@ export function recovery(){
     const url=new URL(location.href);
     url.searchParams.delete('map');
     url.searchParams.set('safe','1');
-    if(rivers.includes(initial))url.searchParams.set('river',riverId(initial));
+    url.searchParams.delete('river');
+    url.searchParams.delete('view');
     if(location.href===url.href)location.reload();else location.assign(url.href);
   };
   window.addEventListener('resize',draw);

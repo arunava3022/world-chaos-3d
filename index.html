@@ -19,7 +19,7 @@
 
     <canvas id="streetNames" hidden aria-hidden="true"></canvas>
     <div class="skybar">
-      <button data-action="menu" id="earthBrand" title="World Chaos 3D main menu" data-icon="globe">World Chaos <b>3D</b></button>
+      <button data-action="menu" id="earthBrand" title="World Chaos 3D main menu" data-icon="back">Main menu</button>
       <button data-action="places" id="earthSearch" data-icon="search">Search Earth</button>
       <button data-action="streets" id="roadLayer" aria-pressed="false" title="Roads and map labels" data-icon="map"><span>Roads</span></button>
       <button data-action="edit" data-icon="create" id="earthBuild">World editor</button>
@@ -184,7 +184,10 @@
       <button class="primary" data-action="aerial" data-icon="globe">Explore Earth<span class="chevron"></span></button>
       <button class="secondary" data-action="edit" data-icon="create">Create world<span class="chevron"></span></button>
       <button class="secondary" data-action="enter" data-icon="play">Enter world<span class="chevron"></span></button>
-
+      <div class="shortcuts">
+        <button class="secondary" data-action="highway">World drive</button>
+        <button class="secondary" data-action="simulate">Simulation</button>
+      </div>
     </nav>
   </main>
 
@@ -277,7 +280,7 @@
     <canvas id="backupSurface" aria-label="Drag the map to pan"></canvas>
     <div class="backupTop"><strong>World Chaos · 2D</strong>
       <select id="backupPlaces" aria-label="View river"></select>
-      <button id="retry3D">Reload in 3D</button></div>
+      <button id="retry3D">3D main menu</button></div>
     <div class="backupBottom"><span id="backupStatus" role="status"></span>
       <button id="backupOut" aria-label="Zoom out">−</button>
       <button id="backupIn" aria-label="Zoom in">+</button></div>

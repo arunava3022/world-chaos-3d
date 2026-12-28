@@ -163,7 +163,7 @@ export async function mosaic(f, pack, provider, zoom, n, signal, bundledOnly=fal
   const bounds = new T.Vector3(left, top, size);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256 * n;
-  const surface = canvas.getContext('2d');
+  const surface = canvas.getContext('2d',{willReadFrequently:provider==='dem'});
   let tiles = 0,
     usesEO = false;
   await Promise.all(
@@ -221,6 +221,6 @@ export async function mosaic(f, pack, provider, zoom, n, signal, bundledOnly=fal
   }
   const texture = new T.CanvasTexture(canvas);
   texture.flipY = false;
-  texture.anisotropy = 6;
+  texture.anisotropy = zoom>=14 ? 4 : 2;
   return { texture, bounds, tiles, zoom, usesEO };
 }

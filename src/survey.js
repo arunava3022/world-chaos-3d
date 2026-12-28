@@ -27,8 +27,10 @@ const groundFS =
   varying vec3 contact;
   vec3 cover(vec3 prev, sampler2D layer,vec3 rect,vec2 xz){
     vec2 v=(xz-rect.xy)/rect.z;
-    vec4 c=texture2D(layer,v);
     vec2 edge=min(v,1.-v);
+    vec2 dx=dFdx(v),dy=dFdy(v);
+    if(textureSize(layer,0).x<=1||min(edge.x,edge.y)<=0.)return prev;
+    vec4 c=textureGrad(layer,v,dx,dy);
     return mix(prev,c.rgb,smoothstep(0.,.065,min(edge.x,edge.y))*c.a);
   }
   void main(){
@@ -173,7 +175,7 @@ function scenery(uniforms) {
 }
 
 function mountains(f, quality) {
-  const n=quality==='city'?32:quality==='low'?224:quality==='medium'?368:560;
+  const n=quality==='city'?32:quality==='low'?164:quality==='medium'?272:560;
   const g=new T.BufferGeometry();
   // Fill only the needed attributes. PlaneGeometry builds large transient
   // arrays for UVs, normals and indices, which can exhaust mobile memory.
@@ -287,6 +289,9 @@ export class Survey {
     this.abort?.abort();
     this.serial++;
     this.active = false;
+    this.terrain = {};
+    this.layer = null;
+    this.surface.geometry.dispose();
     this.shadow?.dispose();
     this.shadow = null;
     this.u.sunDepth.value = empty;
@@ -320,7 +325,6 @@ export class Survey {
     this.u.compression.value = Number(!!border);
     this.u.haze.value = f.span / 560;
     this.terrain = {};
-    this.surface.geometry.dispose();
     this.surface.geometry = mountains(f, metro && !border ? 'city' : quality);
     const tour = site.tour;
     this.x = this.z = 0;
@@ -333,12 +337,14 @@ export class Survey {
     this.zoomed = false;
     this.lastDetail = null;
     this.loaded = false;
+    this.regionalPending = false;
     this.usesEO = false;
     this.status('Loading terrain', true);
     const provider = (this.provider = sheetFor(f));
     const pack = await regionalPack(f);
     if (id !== this.serial) return;
     this.pack=pack;
+    this.regionalPending=!!pack.regional;
     const surface = async (key, zoom, n, src = f, kind = provider, bundledOnly=false) => {
       const shot = await mosaic(src, pack, kind, zoom, n, signal, bundledOnly);
       if (id !== this.serial || !shot) {
@@ -355,7 +361,7 @@ export class Survey {
         shot.bounds.y += z;
       }
       this.u[key + 'Rect'].value.copy(shot.bounds);
-      this.loaded = true;
+      if(!this.regionalPending)this.loaded=true;
       if(key==='wide'||key==='middle')this.coarse=false;
       this.usesEO ||= shot.usesEO;
     };
@@ -365,7 +371,7 @@ export class Survey {
       const sampler = await mosaic(src, pack, 'dem', zoom, n, signal, bundledOnly);
       if (id === this.serial && sampler) {
         this.terrain[key] = sampler;
-        this.rebuild = true;
+        if(!this.regionalPending)this.rebuild=true;
       }
     };
     const cached = pack.size > 0;
@@ -398,6 +404,11 @@ export class Survey {
         has(provider+'-16') && surface('fine',16,metro?6:4,f,provider,true),
       ]);
       if(id!==this.serial)return;
+      // Commit all local elevation levels together. A partial DEM otherwise
+      // rebuilds the entire mountain mesh and drive route on every tile level.
+      this.regionalPending=false;
+      this.rebuild=true;
+      this.loaded=this.u.middle.value!==empty || this.u.wide.value!==empty;
       if(this.u.middle.value===empty && navigator.onLine!==false)await Promise.all([surface('middle',12,4),relief('local',12)]);
     } else if (cached && pack.size < 68) {
       // Compact portable file. Render bundled tiles before requesting detail.
@@ -482,6 +493,7 @@ export class Survey {
       if (b) seam.setXYZ(i, b.c * x - b.s * z, b.s * x + b.c * z, b.weight(x, z));
     }
     pos.needsUpdate = seam.needsUpdate = true;
+    this.levelRivers?.();
     g.computeVertexNormals();
     g.computeBoundingSphere();
     this.rebuild = false;
@@ -563,7 +575,7 @@ export class Survey {
     return { point, original, ids, type: ids.length > 1 ? 'Collision' : 'Map coordinates' };
   }
   draw(dt, view, settings) {
-    if (this.rebuild) this.displace();
+    if (this.loaded && this.rebuild) this.displace();
     const key = (k) => Number(view.keys.has(k));
     if (key('Space')) this.scale(Math.exp(-dt));
     if (key('ShiftLeft') || key('ShiftRight')) this.scale(Math.exp(dt));
