@@ -3,7 +3,7 @@ Third-party notices and data credits
 
 Open world audio
 
-* Jo and Max are fictional characters. The four voiced messages, park
+* The Solara Bay characters are fictional. The seven voiced messages, park
   ambience and vehicle sound loops were generated for this game with
   OpenAI Sound, then edited, levelled and encoded locally.
 

@@ -1,8 +1,10 @@
+import { errands } from './bay-map.js';
 import { terrain, offset, heading, distance, trail, jobs, reached } from './roam.js';
 import { locals } from './locals.js';
 import { roamAudio } from './roam-audio.js';
 const el = (id) => document.getElementById(id);
 const modes = Object.keys(jobs);
+const activities = { ...jobs, ...errands };
 const labels = { car: 'Car', walk: 'On foot', boat: 'Speedboat', plane: 'Plane' };
 export function freeRoam(settings, soundOption, change, resume) {
   const audio = roamAudio(settings),
@@ -51,6 +53,10 @@ export function freeRoam(settings, soundOption, change, resume) {
   function attach(world, vehicle) {
     w = world;
     model = vehicle;
+    try {
+      const finish = localStorage.getItem('world-chaos/paint');
+      if (Object.hasOwn(errands, finish)) model.repaint(errands[finish].paint);
+    } catch {}
     cast ??= locals();
     w.scene.add(cast.root);
     w.terrain = terrain(w);
@@ -123,30 +129,35 @@ export function freeRoam(settings, soundOption, change, resume) {
     el('motorHelp').textContent =
       mode === 'plane'
         ? 'W / S  Speed  ·  A / D  Bank  ·  E / Q  Altitude'
-        : 'W / S  Move  ·  A / D  Turn  ·  C  View  ·  F  Talk  ·  R  Reset';
+        : 'W / S  Move  ·  A / D  Turn  ·  C  View  ·  F  Talk  ·  R  Reset  ·  H  HUD';
     change(mode);
     return true;
   }
   function note(id) {
-    el('noteFrom').textContent = jobs[id].npc + '  ·  Voice note';
-    el('noteText').textContent = jobs[id].description;
+    el('noteFrom').textContent =
+      activities[id].npc + (activities[id].textOnly ? '  ·  Message' : '  ·  Voice note');
+    el('noteText').textContent = activities[id].description;
     el('noteLine').hidden = false;
-    noteUntil = performance.now() + 8500;
-    audio.note(id);
+    noteUntil = performance.now() + 10000;
+    if (!activities[id].textOnly) audio.note(id);
+    else audio.stopNote();
   }
   const key = (id) => w.region + '-' + id;
   function start(id) {
-    if (!switchTo(id, id === 'boat')) return;
+    const task = activities[id],
+      mode = task.mode || id;
+    if (!switchTo(mode, mode === 'boat')) return;
+    cancel();
     resume();
-    const points = trail(w, w.car, id);
+    const points = task.points || trail(w, w.car, mode);
     if (points.length !== 3) {
       toast('Turn toward an open stretch and try again.');
       return;
     }
-    w.job = { points, mode: id, step: 0, elapsed: 0 };
+    w.job = { points, mode, id, step: 0, elapsed: 0 };
     w.mini = null;
     el('taskLine').hidden = false;
-    el('taskName').textContent = jobs[id].name;
+    el('taskName').textContent = task.name;
     note(id);
     progress(0);
   }
@@ -160,10 +171,26 @@ export function freeRoam(settings, soundOption, change, resume) {
     filter = name;
     panel.hidden = false;
     el('noteLine').hidden = true;
-    el('jobTitle').textContent = name ? name + ' · Voice notes' : 'Activities';
+    el('jobTitle').textContent = name
+      ? name + (errands.pier.npc === name ? ' · Message' : ' · Voice notes')
+      : 'Activities';
     list.replaceChildren();
-    for (const id of modes) {
-      const j = jobs[id];
+    panel.scrollTop = 0;
+    if (name && w.bay) {
+      const greeting = document.createElement('div');
+      greeting.className = 'greeting';
+      greeting.textContent = {
+        Jo: 'I’m running the café solo today. Can you spare a minute?',
+        Max: 'The bay looks great from the water. Even better from the air.',
+        Isla: 'See that pink wheel? The last stamp is right underneath it.',
+        Ravi: 'The audience is already here. Only thing missing is the movie.',
+        Kai: 'I’ve set a course around the pier. Watch for the orange buoys.',
+        Zoe: 'That shoreline would look great on the cover of my magazine.',
+      }[name];
+      list.append(greeting);
+    }
+    for (const id of w.bay ? [...Object.keys(errands), ...modes] : modes) {
+      const j = activities[id];
       if (name && name !== j.npc) continue;
       const row = document.createElement('button');
       row.className = 'jobRow';
@@ -175,7 +202,8 @@ export function freeRoam(settings, soundOption, change, resume) {
         '</strong><small>' +
         j.npc +
         ' · ' +
-        labels[id] +
+        labels[j.mode || id] +
+        (j.finish ? ' · ' + j.finish + ' paint' : '') +
         (mark ? ' · Best ' + Number(mark).toFixed(1) + 's' : '') +
         '</small></span><b>›</b>';
       row.onclick = () => start(id);
@@ -184,10 +212,10 @@ export function freeRoam(settings, soundOption, change, resume) {
     if (w.job) {
       const b = document.createElement('button');
       b.className = 'jobRow';
-      b.textContent = 'Replay voice note';
+      b.textContent = activities[w.job.id].textOnly ? 'Read message' : 'Replay voice note';
       b.onclick = () => {
         close();
-        note(w.job.mode);
+        if (w.job) note(w.job.id);
       };
       list.append(b);
     }
@@ -195,25 +223,39 @@ export function freeRoam(settings, soundOption, change, resume) {
   function progress(dt) {
     const j = w.job;
     if (!j) return;
-    const spec = jobs[j.mode];
+    const spec = activities[j.id];
     j.elapsed += dt;
     if (reached(w.car, j)) {
       j.step++;
       w.mini = null;
       if (j.step === 3) {
-        const k = key(j.mode);
+        const k = key(j.id);
+        if (spec.paint) {
+          model.repaint(spec.paint);
+          try {
+            localStorage.setItem('world-chaos/paint', j.id);
+          } catch {}
+        }
         best[k] = Math.min(best[k] || Infinity, j.elapsed);
         try {
           localStorage.setItem('world-chaos/activities', JSON.stringify(best));
         } catch {}
-        toast(spec.name + ' complete · ' + j.elapsed.toFixed(1) + 's · Best ' + best[k].toFixed(1) + 's');
+        toast(
+          (spec.paint ? spec.finish + ' paint applied' : spec.name + ' complete') +
+            ' · ' +
+            j.elapsed.toFixed(1) +
+            's · Best ' +
+            best[k].toFixed(1) +
+            's',
+        );
         cancel();
         return;
       }
     }
     const target = j.points[j.step],
       dy = target.y - w.car.y;
-    const hint = Math.abs(dy) > 6 ? (dy > 0 ? ' · Climb ' : ' · Descend ') + Math.round(Math.abs(dy)) + ' m' : '';
+    const hint =
+      Math.abs(dy) > 6 ? (dy > 0 ? ' · Climb ' : ' · Descend ') + Math.round(Math.abs(dy)) + ' m' : '';
     el('taskGoal').textContent =
       spec.unit + ' ' + (j.step + 1) + '/3 · ' + Math.round(distance(w.car, target)) + ' m' + hint;
     el('taskArrow').style.transform = 'rotate(' + (heading(w.car, target) - w.car.yaw) + 'rad)';

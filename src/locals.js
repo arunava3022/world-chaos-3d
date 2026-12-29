@@ -1,3 +1,4 @@
+import { hosts } from './bay-map.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { offset, heading, distance } from './roam.js';
@@ -7,7 +8,7 @@ const pi = Math.PI,
   white = 0xf9fcfb,
   flame = 0xff5724,
   teal = 0x18c5ae;
-function kit() {
+function kit(simple = false) {
   const pieces = [];
   function add(g, color, x, y, z) {
     const c = new T.Color(color),
@@ -21,10 +22,10 @@ function kit() {
     add(new T.BoxGeometry(w, h, d).rotateZ(rz).rotateX(rx), c, x, y, z);
   }
   function oval(c, x, y, z, w, h, d) {
-    add(new T.SphereGeometry(1, 14, 10).scale(w, h, d), c, x, y, z);
+    add(new T.SphereGeometry(1, simple ? 7 : 14, simple ? 5 : 10).scale(w, h, d), c, x, y, z);
   }
   function tube(c, x, y, z, top, bottom, h, rx = 0, rz = 0) {
-    add(new T.CylinderGeometry(top, bottom, h, 16).rotateX(rx).rotateZ(rz), c, x, y, z);
+    add(new T.CylinderGeometry(top, bottom, h, simple ? 7 : 16).rotateX(rx).rotateZ(rz), c, x, y, z);
   }
   function finish() {
     return new T.Mesh(
@@ -61,7 +62,13 @@ function propPlane() {
   const plane = finish(),
     blade = kit();
   for (let j = 0; j < 3; j++)
-    blade.add(new T.BoxGeometry(0.145, 1.37, 0.065).translate(0, 0.76, 0).rotateZ((j * 2 * pi) / 3), navy, 0, 0, 0);
+    blade.add(
+      new T.BoxGeometry(0.145, 1.37, 0.065).translate(0, 0.76, 0).rotateZ((j * 2 * pi) / 3),
+      navy,
+      0,
+      0,
+      0,
+    );
   const prop = blade.finish();
   prop.position.z = -3.053;
   plane.add(prop);
@@ -115,7 +122,12 @@ function launch() {
   box(teal, 0, 0.74, 2.807, 0.55, 0.083, 0.012);
   const boat = finish(),
     wake = new T.Group();
-  const foam = new T.MeshBasicMaterial({ color: 0xd9fdff, transparent: true, opacity: 0.56, depthWrite: false });
+  const foam = new T.MeshBasicMaterial({
+    color: 0xd9fdff,
+    transparent: true,
+    opacity: 0.56,
+    depthWrite: false,
+  });
   for (const s of [-1, 1])
     for (let j = 0; j < 24; j++) {
       const t = j / 24;
@@ -131,8 +143,8 @@ function launch() {
   });
   return { boat, wake: batch };
 }
-function person(index) {
-  const { box, oval, tube, finish } = kit();
+function person(index, simple = false) {
+  const { box, oval, tube, finish } = kit(simple);
   const skins = [0xcb8861, 0x834528, 0xffbb94, 0x995635],
     skin = skins[index % 4],
     hair = [0x55311c, 0x221d20, 0x361d16, 0xda9349][index % 4];
@@ -144,12 +156,33 @@ function person(index) {
   oval(skin, 0, 1.648, 0, 0.132, 0.173, 0.133);
   oval(hair, 0, 1.723, 0.021, 0.145, 0.122, 0.146);
   oval(hair, 0, 1.645, 0.087, 0.131, 0.147, 0.082);
-  if (index % 2 === 0) oval(hair, 0, 1.76, 0.134, 0.092, 0.101, 0.102);
+  if (index % 6 === 2) {
+    tube(0xf5dc97, 0, 1.775, 0, 0.143, 0.164, 0.11);
+    oval(0xf5dc97, 0, 1.741, 0, 0.263, 0.023, 0.235);
+    oval(hair, 0, 1.52, 0.115, 0.147, 0.259, 0.075);
+  } else if (index % 6 === 3) {
+    for (const side of [-1, 1]) oval(top, side * 0.138, 1.641, 0.007, 0.051, 0.084, 0.078);
+    oval(hair, 0, 1.79, 0.018, 0.16, 0.092, 0.16);
+  } else if (index % 6 === 5) {
+    oval(hair, 0, 1.7, 0.12, 0.193, 0.213, 0.117);
+    oval(top, 0, 1.724, 0.012, 0.148, 0.043, 0.145);
+  } else if (index % 2 === 0) oval(hair, 0, 1.76, 0.134, 0.092, 0.101, 0.102);
   else {
     oval(navy, 0, 1.775, 0, 0.15, 0.088, 0.151);
     oval(navy, 0, 1.752, -0.11, 0.151, 0.018, 0.123);
   }
-  box(white, 0, 1.264, -0.19, 0.07, 0.091, 0.049);
+  if (index % 3 === 1) {
+    box(navy, 0, 1.21, 0.197, 0.336, 0.453, 0.19);
+    box(0xbd6a35, 0, 1.11, 0.29, 0.28, 0.184, 0.085);
+    box(white, 0, 1.255, 0.294, 0.116, 0.038, 0.01);
+  } else if (index % 3 === 0) {
+    box(navy, 0, 1.135, -0.213, 0.21, 0.133, 0.057);
+    tube(0xb5cdea, 0, 1.136, -0.256, 0.049, 0.045, 0.043, pi / 2);
+  } else {
+    for (const y of [1.16, 1.24])
+      tube(white, 0, y, 0, 0.216 + (y - 1.16) * 0.077, 0.21 + (y - 1.16) * 0.077, 0.048);
+  }
+  tube(navy, 0, 0.937, 0, 0.194, 0.191, 0.048);
   for (const s of [-1, 1]) {
     oval(skin, s * 0.128, 1.637, 0, 0.023, 0.038, 0.022);
     box(navy, s * 0.054, 1.663, -0.124, 0.092, 0.046, 0.026);
@@ -162,13 +195,17 @@ function person(index) {
   const body = finish(),
     limbs = [];
   for (const s of [-1, 1]) {
-    const arm = kit(),
-      leg = kit();
+    const arm = kit(simple),
+      leg = kit(simple);
     arm.tube(top, 0, -0.129, 0, 0.077, 0.065, 0.319);
     arm.oval(top, 0, 0, 0, 0.08, 0.091, 0.082);
     arm.tube(skin, 0, -0.427, -0.035, 0.058, 0.039, 0.297, 0.23);
     arm.oval(skin, 0, -0.602, -0.078, 0.05, 0.085, 0.052);
-    leg.tube(pants, 0, -0.403, 0, 0.1, 0.063, 0.787);
+    if (index % 3 === 2) {
+      leg.tube(pants, 0, -0.187, 0, 0.106, 0.1, 0.402);
+      leg.tube(skin, 0, -0.57, 0, 0.075, 0.049, 0.395);
+      leg.tube(white, 0, -0.733, 0, 0.054, 0.057, 0.119);
+    } else leg.tube(pants, 0, -0.403, 0, 0.1, 0.063, 0.787);
     leg.box(navy, 0, -0.798, -0.043, 0.144, 0.1, 0.246);
     leg.box(white, 0, -0.851, -0.043, 0.15, 0.036, 0.249);
     const a = arm.finish(),
@@ -234,9 +271,15 @@ export function locals() {
       w.center = { ...p };
       return;
     }
-    const center = { x: road.x, z: road.z, yaw: p.yaw };
+    const yaw = Math.atan2(road.r.dx, -road.r.dz);
+    const center = { x: road.x, z: road.z, yaw: yaw + (Math.cos(yaw - p.yaw) < 0 ? pi : 0) };
     const side = w.left ? -1 : 1;
     cast.forEach((npc, i) => {
+      if (w.bay) {
+        npc.base = hosts[i];
+        npc.ok = !!npc.base;
+        return;
+      }
       const edge = (road.r.width * 0.5 + 0.28) * side * (i % 3 === 2 ? -1 : 1);
       const base = offset(center, [6, 11, 13, 22, 38, 54, 69, 89][i], edge);
       npc.base = base;
@@ -267,9 +310,10 @@ export function locals() {
     sky.color.setHex(w.uniforms.dusk.value ? 0xffb884 : 0xfff8ef);
     w.contact = null;
     cast.forEach(({ body, limbs, base, ok }, i) => {
-      body.visible = !!ok && !fly && (!w.low || i < 4);
+      const host = w.bay || i < 2;
+      body.visible = !!ok && !fly && !sail && (host || !w.low || i < 4);
       if (!body.visible) return;
-      const point = offset(base, i < 2 ? 0 : Math.sin(time * 0.235 + i) * 6);
+      const point = offset(base, host ? 0 : Math.sin(time * 0.235 + i) * 6);
       if (!w.terrain.walkable(point)) {
         body.visible = false;
         return;
@@ -280,15 +324,16 @@ export function locals() {
         return;
       }
       body.position.set(point.x, 0, point.z);
-      body.rotation.y = -(i < 2 ? heading(point, p) : base.yaw + (Math.cos(time * 0.235 + i) < 0 ? pi : 0));
-      const stride = i < 2 ? 0 : Math.sin(time * 6 + i) * 0.43;
+      body.scale.y = 1 + 0.052 * Math.sin(i * 31) + 0.005 * Math.sin(time * 2.26 + i);
+      body.rotation.y = -(host ? heading(point, p) : base.yaw + (Math.cos(time * 0.235 + i) < 0 ? pi : 0));
+      const stride = host ? 0 : Math.sin(time * 6 + i) * 0.43;
       limbs.forEach((limb, n) => (limb.rotation.x = [stride, -stride, -stride, stride][n]));
-      if (i < 2 && range < 16) {
+      if (host && range < 16) {
         limbs[0].rotation.x = 2.24 + 0.28 * Math.sin(time * 4);
         limbs[0].rotation.z = -0.58 + 0.18 * Math.sin(time * 4);
       } else limbs[0].rotation.z = -0.119;
-      if (i < 2 && range < 9 && (!w.contact || w.contact.range > range))
-        w.contact = { name: i ? 'Max' : 'Jo', range, point };
+      if (host && range < 10 && (!w.contact || w.contact.range > range))
+        w.contact = { name: hosts[i].name, range, point };
     });
     boat.visible = wake.visible = sail;
     plane.visible = fly;
@@ -314,4 +359,74 @@ export function locals() {
     }
   }
   return { root, update };
+}
+
+// Share one rig per outfit across the entire district. Only the nearby
+// walkers contribute instances. Their positions depend on world time so
+// returning to a block doesn't restart everyone's walk.
+export function promenadeCrowd(group, low) {
+  const outfits = Array.from({ length: low ? 3 : 6 }, (_, i) => {
+    const { body, limbs } = person(i + 6, true);
+    const parts = [body, ...limbs, body.children[4]];
+    const meshes = parts.map((part) => {
+      const mesh = new T.InstancedMesh(part.geometry, part.material, 112);
+      mesh.frustumCulled = false;
+      group.add(mesh);
+      return mesh;
+    });
+    return { body, limbs, parts, meshes };
+  });
+  const people = [];
+  for (let block = -4; block < 4; block++) {
+    for (let j = 0; j < (low ? 12 : 30); j++) {
+      const id = (block + 4) * 30 + j;
+      const side = j % 2 ? 1 : -1;
+      const run = j % 5 === 0;
+      const lane =
+        j < 12
+          ? [8, -9.8, 10.18, -12.1, 11.1, -15.8][j % 6]
+          : j < 15
+            ? -20 - (j % 3) * 2.48
+            : 100 * (1 + Math.floor((j - 15) / 3)) + side * (8.2 + (j % 3) * 1.31);
+      const z = block * 100 + 13;
+      people.push({
+        id,
+        x: lane,
+        z,
+        speed: run ? 2.95 : 1.1 + 0.16 * (j % 4),
+        run,
+        across: j >= 15 && j % 3 === 2,
+      });
+    }
+  }
+  function update(w, time) {
+    for (const outfit of outfits) for (const m of outfit.meshes) m.count = 0;
+    for (const { x, z, id, across, speed, run } of people) {
+      const phase = (time * speed + id * 41.713) % 148,
+        forward = phase < 74;
+      const t = forward ? phase : 148 - phase;
+      const px = across ? x + 4 + t : x,
+        pz = across ? z - 3.1 : z + t;
+      const r2 = (w.car.x - px) ** 2 + (w.car.z - pz) ** 2;
+      if (r2 > (low ? 52 : 119) ** 2 || r2 < 0.52) continue;
+      const { body, limbs, meshes, parts } = outfits[(id * 7 + Math.floor(id / 6)) % outfits.length];
+      const idx = meshes[0].count;
+      const gait = time * (run ? 10 : 5.8) + id,
+        step = Math.sin(gait) * (run ? 0.76 : 0.48);
+      body.position.set(px, 0.018 + Math.abs(Math.sin(gait)) * (run ? 0.08 : 0.029), pz);
+      body.rotation.y = (forward ? pi : 0) + (across ? pi / 2 : 0);
+      body.scale.set(1 + 0.09 * Math.sin(id * 1.9), 0.97 + 0.071 * Math.cos(id * 3.3), 1);
+      limbs[0].rotation.x = step + (run ? 0.53 : 0);
+      limbs[2].rotation.x = -step + (run ? 0.53 : 0);
+      limbs[1].rotation.x = -step;
+      limbs[3].rotation.x = step;
+      body.updateMatrixWorld(true);
+      for (let i = 0; i < parts.length; i++) {
+        meshes[i].setMatrixAt(idx, parts[i].matrixWorld);
+        meshes[i].count++;
+      }
+    }
+    for (const { meshes } of outfits) for (const m of meshes) m.instanceMatrix.needsUpdate = true;
+  }
+  return update;
 }

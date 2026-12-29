@@ -2399,8 +2399,7 @@ body[data-mode='motor'] > :not(#cockpit,#planet,#space,script,#mapBackup) {displ
 #cockpit #jobPanel {touch-action:pan-y}
 #cockpit #jobPanel button {touch-action:pan-y}
 @media(max-width:590px) and (min-height:650px){
- #noteLine {position:fixed;left:var(--gap);bottom:15%;max-width:calc(100vw - 122px);font-size:11px;line-height:1.24}
- #cockpit[data-travel=plane] #noteLine,#cockpit[data-travel=boat] #noteLine {bottom:19%}
+ #noteLine {position:fixed;left:var(--gap);bottom:19%;max-width:calc(100vw - 122px);font-size:11px;line-height:1.24}
 }
 @media(max-width:360px){
  #cockpit #streetPlace{max-width:92px}
@@ -2411,3 +2410,27 @@ body[data-mode='motor'] > :not(#cockpit,#planet,#space,script,#mapBackup) {displ
  #cockpit #roamDock {top:calc(var(--gap) + 39px)}
  #cockpit #flightKeys {right:12px;bottom:43%}
 }
+
+/* Solara Bay desktop layout leaves the horizon and the wheel unobstructed. */
+#cockpit.hideHud > :not(#streetGlass,.interior,#streetStatus,#streetCredit) {display:none!important}
+#cockpit.bay {--glass:#0b1122eb;--mint:#80ffe1}
+#cockpit.bay #streetPlace {background:var(--mint)}
+#cockpit.bay #talk {background:#ffc188}
+#cockpit.bay #jobPanel {scrollbar-width:thin;scrollbar-color:#91f7de55 transparent}
+#cockpit.bay .jobHeader {position:sticky;top:0;background:#0b1122;padding:6px 9px;border-radius:9px}
+@media (hover:hover) and (pointer:fine) and (min-width:940px) and (min-height:510px) {
+ #cockpit.bay #pedals,#cockpit.bay #flightKeys {display:none}
+ #cockpit.bay #navUnit {border-radius:22px;width:clamp(152px,13vw,211px);background:#0b1122e6}
+ #cockpit.bay #motorBar {left:50%;transform:translateX(-50%);flex-wrap:nowrap}
+ #cockpit.bay #roamDock {top:auto;bottom:var(--gap);display:flex;flex-direction:column-reverse;align-items:flex-start}
+ #cockpit.bay #jobPanel {width:100%;max-height:min(55vh,calc(100dvh - 200px))}
+ #cockpit.bay #motorHelp {left:50%;transform:translateX(-50%);white-space:nowrap;bottom:var(--gap)}
+ #cockpit.bay #motorTools {bottom:var(--gap)}
+ #cockpit.outside.bay #motorSpeed {bottom:calc(var(--gap) + 48px);left:auto;right:var(--gap);transform:none;padding:0;background:none;text-shadow:0 2px 8px #000b}
+ #cockpit.outside.bay #motorSpeed b {font-size:55px;font-style:italic}
+ #cockpit.outside.bay #motorSpeed small {color:white;font-weight:bold}
+ #cockpit.outside.bay #driveGear {display:grid;place-items:center;border-radius:7px;padding:4px 7px;background:#11172be6;font-size:14px;color:#80ffe1}
+}
+@media (max-width:1120px) {#cockpit.bay #motorHelp {display:none}}
+
+#jobList .greeting {font-size:13px;color:#c8eade;padding:6px 10px 10px;line-height:1.45}

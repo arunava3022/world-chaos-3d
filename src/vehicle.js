@@ -515,5 +515,5 @@ export function vehicle(photo) {
     contact.position.set(p.x,.02,p.z);cast.position.set(p.x+.5,.012,p.z-.27);
     contact.rotation.y=cast.rotation.y=-p.yaw;
   }
-  return { render, lighting, park:(world,p)=>park(p?world:scene,p) };
+  return { render, lighting, repaint:hex=>m.paint.color.setHex(hex), park:(world,p)=>park(p?world:scene,p) };
 }

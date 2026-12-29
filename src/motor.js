@@ -1,3 +1,5 @@
+import {BAY,bayBlock,hosts} from './bay-map.js';
+import {bayScene} from './bay.js';
 import {freeRoam} from './free-roam.js';
 import {terrain,moveFree} from './roam.js';
 import {vehicle} from './vehicle.js';
@@ -44,6 +46,7 @@ async function readTile(w,x,z,local=false){
   finally{w.inflight.delete(key);}
 }
 function stream(w){
+  if(w.bay)return;
   const [u,v]=tileAt(w.f,w.car.x,w.car.z),r=420*16384/(w.f.span*1000);
   for(let x=Math.floor(u-r);x<=Math.floor(u+r);x++)for(let z=Math.floor(v-r);z<=Math.floor(v+r);z++){
     const key=keyAt(x,z);
@@ -69,6 +72,16 @@ function mini(w){
       c.moveTo(a.x,a.z);c.lineTo(b.x,b.z);
     }
     c.stroke();
+  }
+  if(w.bay){
+    for(const {pos} of w.bay.units){
+      if(!pos)continue;
+      c.fillStyle='#f5f9ff';c.fillRect(pos.x-1.8,pos.z-1.8,3.6,3.6);
+    }
+    for(const host of hosts){
+      c.beginPath();c.arc(host.x,host.z,4/Math.sqrt(zoom),0,Math.PI*2);
+      c.fillStyle='#53ebc8';c.fill();c.strokeStyle='#112538';c.lineWidth=1.3;c.stroke();
+    }
   }
   if(w.job){
     const t=w.job.points[w.job.step];
@@ -103,6 +116,7 @@ export function motor(renderer,settings,highway,explore,soundOption){
   el('streetBlur').onclick=()=>{blur=!blur;blurState();if(!blur)motion.reset();roaming.close();};
   blurState();
   const keys=new Set(),panel=el('cockpit'),selector=el('streetPlace');
+  selector.add(new Option('Solara Bay',BAY));
   for(const i of [...streetStops].sort((a,b)=>stops[a][0].localeCompare(stops[b][0])))selector.add(new Option(stops[i][0],i));
   const notice=msg=>{el('streetStatus').textContent=msg;el('streetStatus').hidden=!msg;};
   function light(){
@@ -114,7 +128,8 @@ export function motor(renderer,settings,highway,explore,soundOption){
   }
   async function go(index,point){
     roaming.detach();free(w);motion.reset();
-    const [,lon,lat]=stops[index],f=frame(...(point||[lon,lat]));
+    const bay=index===BAY;
+    const [,lon,lat]=bay?['Solara Bay',0,0]:stops[index],f=frame(...(point||[lon,lat]));
     selector.value=point?'here':String(index);
     selector.options[0].hidden=!point;
     paused=false;look=0;keys.clear();refresh=0;
@@ -125,6 +140,19 @@ export function motor(renderer,settings,highway,explore,soundOption){
     const local=w={f,region:index,controller:new AbortController(),scene:new T.Scene(),cam:new T.PerspectiveCamera(71,1,.09,23500),
       blocks:new Map(),inflight:new Set(),failed:new Set(),left:[9,10,12,14,16,17,18,19,20,35,36].includes(index),
       low:settings.quality==='low',high:settings.quality==='high',uniforms:{aerial:{value:null},bounds:{value:new T.Vector3(0,0,.01)},sky:{value:null},stone:{value:photo('road.webp')},elapsed:{value:0},dusk:{value:0}}};
+    panel.classList.remove('hideHud');
+    panel.classList.toggle('bay',bay);
+    el('seeStreet').hidden=el('streetCredit').hidden=bay;
+    el('wetRoad').hidden=!bay;
+    if(bay){
+      dusk=true;light();
+      w.blocks.set('bay',bayBlock());
+      w.network=streetIndex(w.blocks.values());w.bay=bayScene(w);w.patch=w.bay;
+      w.car=w.network.spawn(0,-24,0,false);
+      roaming.attach(w,model);
+      el('wetRoad').textContent='Dry roads';notice('');
+      return;
+    }
     light();streetSky(w);
     const name='streets/'+index;
     const close=distance([lon,lat],[f.lon,f.lat])<12;
@@ -172,7 +200,9 @@ export function motor(renderer,settings,highway,explore,soundOption){
     savedView=params.get('camera')==='chase'||params.get('view')==='open'?1:0;
     camera(savedView);
     const [index,km]=point?closest(point):[36,0];
-    go(index,point&&km>.25?point:null);
+    const bay=!point&&params.get('view')!=='drive'&&params.get('camera')!=='chase';
+    if(bay)savedView=1;
+    go(bay?BAY:index,point&&km>.25?point:null);
   }
   function exit(){
     active=false;keys.clear();hold=null;panel.hidden=true;
@@ -205,6 +235,13 @@ export function motor(renderer,settings,highway,explore,soundOption){
     await pending;
     if(destination===w&&w?.car)roaming.keydown('Digit3');
   };
+  el('wetRoad').onclick=()=>{
+    if(!w?.bay)return;
+    const wet=w.bay.wet;
+    wet.value=1-wet.value;
+    el('wetRoad').textContent=wet.value?'Dry roads':'Wet roads';
+    w.idle=false;roaming.close();
+  };
   el('streetLight').onclick=()=>{dusk=!dusk;light();roaming.close();};
   el('streetView').onclick=()=>camera();
   el('park').onclick=pause;el('recenterStreet').onclick=reset;
@@ -225,6 +262,7 @@ export function motor(renderer,settings,highway,explore,soundOption){
       if(e.code==='Space')pause();
       if(e.code==='KeyR')reset();
       if(e.code==='KeyC')camera();
+      if(e.code==='KeyH')panel.classList.toggle('hideHud');
     }
     if(codes[e.code]||e.code==='Space')e.preventDefault();
   },true);
@@ -241,20 +279,20 @@ export function motor(renderer,settings,highway,explore,soundOption){
   function draw(dt){
     if(!w?.car)return;
     const car=w.car;
-    if(!w.patch||(w.dirty&&!w.inflight.size)||Math.hypot(car.x-w.patch.cx,car.z-w.patch.cz)>136){
+    if(!w.bay&&(!w.patch||(w.dirty&&!w.inflight.size)||Math.hypot(car.x-w.patch.cx,car.z-w.patch.cz)>136)){
       if(w.dirty&&w.patch){w.network=streetIndex(w.blocks.values());w.terrain=terrain(w);}
       w.patch?.dispose();w.patch=buildBlock(w,car.x,car.z);w.dirty=false;
     }
     if(!paused){
       const input={gas:+keys.has('gas'),brake:+keys.has('brake'),turn:+keys.has('right')-+keys.has('left'),lift:+keys.has('up')-+keys.has('down')};
-      if(w.mode==='car')moveCar(car,w.network,input,dt);else moveFree(car,w,input,dt);
+      if(w.mode==='car')moveCar(car,w.network,input,dt,w.bay?.blocked);else moveFree(car,w,input,dt);
       if(hold==null)look*=Math.exp(-5*dt);
       w.uniforms.elapsed.value+=dt;
     }
     // The water shader can idle at 12 Hz. Respond immediately to a pedal,
     // steering, look input, a camera change or a drawing-buffer resize.
     const canvas=renderer.domElement;
-    const idle=paused||(!keys.size&&!car.speed&&Math.abs(car.steer)<.001&&Math.abs(look)<.001&&hold==null);
+    const idle=paused||(!w.job&&!keys.size&&!car.speed&&Math.abs(car.steer)<.001&&Math.abs(look)<.001&&hold==null);
     const skip=idle&&w.idle&&hold==null&&w.bufferWidth===canvas.width&&w.bufferHeight===canvas.height&&w.wait>0;
     w.idle=idle;w.wait=skip?w.wait-dt:1/12-dt;
     w.bufferWidth=canvas.width;w.bufferHeight=canvas.height;
@@ -282,6 +320,7 @@ export function motor(renderer,settings,highway,explore,soundOption){
         cam.rotation.set(view===2?-Math.PI*.5:-.047,-car.yaw+look,view===2?0:-car.steer*car.speed*.0018,'YXZ');
       }
       cam.updateProjectionMatrix();
+      w.bay?.draw(renderer,cam,dt);
       motion.draw(renderer,w,view,dt,blur&&!paused);
       const gear=paused?'P':car.speed<0?'R':'D';
       if(w.mode==="car")model.render(renderer,cam,car,view===0,keys.has('brake'),gear,paused?0:dt);
@@ -289,15 +328,15 @@ export function motor(renderer,settings,highway,explore,soundOption){
     refresh-=dt;if(refresh>0)return;
     refresh=.13;
     stream(w);
-    if(!w.mini||w.mini.x!==car.x||w.mini.z!==car.z||w.mini.version!==w.network){
-      mini(w);w.mini={x:car.x,z:car.z,version:w.network};
+    if(w.bay||!w.mini||w.mini.yaw!==car.yaw||w.mini.x!==car.x||w.mini.z!==car.z||w.mini.version!==w.network){
+      mini(w);w.mini={x:car.x,z:car.z,yaw:car.yaw,version:w.network};
     }
     el('streetKph').textContent=Math.round(Math.abs(car.speed)*3.6);
     el('driveGear').textContent=paused?'P':w.mode==='plane'?Math.round(car.y)+' m':w.mode==='boat'?'SEA':w.mode==='walk'?'WALK':car.speed<0?'R':'D';
     const near=w.network.nearest(car.x,car.z);
-    el('streetName').textContent=w.mode==='plane'?'Flight · '+Math.round(car.y)+' m':w.mode==='boat'?'On the water':near?.r.name||stops[w.region][0];
+    el('streetName').textContent=w.mode==='plane'?'Flight · '+Math.round(car.y)+' m':w.mode==='boat'?'On the water':near?.r.name||(w.bay?'Solara Bay':stops[w.region][0]);
     const [lon,lat]=w.f.coords(car.x*.001,car.z*.001);
-    el('streetCoord').textContent=lat.toFixed(4)+'°  '+lon.toFixed(4)+'°';
+    el('streetCoord').textContent=w.bay?'SOLARA BAY  /  '+(dusk?'SUNSET':'DAYLIGHT'):lat.toFixed(4)+'°  '+lon.toFixed(4)+'°';
     if(!paused)notice(car.blocked?({car:'Road edge · Reverse or press R to realign',walk:'Path blocked · Turn to continue',boat:'Shore or bridge · Turn away',plane:'Map edge · Turn or choose a new place'})[w.mode]:'');
   }
   return {get active(){return active;},start,draw};

@@ -107,7 +107,7 @@ export function streetIndex(blocks){
 
 // Kinematic bicycle model with speed-sensitive steering. No path following.
 // Substep so a dropped frame cannot jump over the edge of a side street.
-export function moveCar(car,network,input,dt){
+export function moveCar(car,network,input,dt,blocked){
   const n=Math.max(1,Math.ceil(dt*90)),h=dt/n;
   car.blocked=false;
   for(let i=0;i<n;i++){
@@ -123,7 +123,7 @@ export function moveCar(car,network,input,dt){
     const dyaw=ds*Math.tan(angle)/2.68;
     const x=car.x+Math.sin(car.yaw+dyaw/2)*ds,z=car.z-Math.cos(car.yaw+dyaw/2)*ds;
     const near=network.nearest(x,z);
-    if(!near||near.d>near.r.width*.5+.15){
+    if(!near||near.d>near.r.width*.5+.15||blocked?.(car,x,z)){
       car.speed=0;car.blocked=true;break;
     }
     car.road=near.r;car.yaw+=dyaw;car.x=x;car.z=z;

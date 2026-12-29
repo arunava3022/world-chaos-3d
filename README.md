@@ -10,7 +10,7 @@ Download [WORLD-CHAOS-3D.html](WORLD-CHAOS-3D.html) with GitHub’s **Download r
 
 To run from the project folder, start a static server with `python3 -m http.server 3000` and open `http://localhost:3000/`. A browser with hardware acceleration gives the best experience. Choose Low graphics in the main menu on slower devices.
 
-The game opens at the globe menu. **Explore Earth** opens the aerial explorer, **Create world** opens the continent editor and **Enter world** visits your current planet. **Simulation** opens the terrain with local drives, animals and volcanoes where available. **Open world** seats you in a car on mapped streets. Direct links are `?view=enter` for the descent, `?view=earth` for the aerial map, `?view=open` for the new chase view, `?view=drive` for manual driving and `?view=highway` for the guided highway.
+The game opens at the globe menu. **Explore Earth** opens the aerial explorer, **Create world** opens the continent editor and **Enter world** visits your current planet. **Simulation** opens the terrain with local drives, animals and volcanoes where available. **Open world** starts on Ocean Drive in the fictional district of Solara Bay. Direct links are `?view=enter` for the descent, `?view=earth` for the aerial map, `?view=open` for the new chase view, `?view=drive` for manual driving and `?view=highway` for the guided highway.
 
 ## Resolution and scenery
 
@@ -26,7 +26,11 @@ In the downloadable edition, **Import maps** accepts a previous World Chaos 3D H
 
 ## Open world
 
-Choose **Open world** at the main menu to start on Westminster Bridge in London. Choose **Drive here** from the aerial view or **Drive** after landing to find a road near that location on the original Earth. Use the place selector for 33 starter areas. New streets load from OpenStreetMap via VersaTiles as you drive beyond the bundled data. This sends tile coordinates to the provider and requires internet access. Coverage varies. A location without nearby roads may require choosing another starting point.
+Choose **Open world** at the main menu to start on Ocean Drive at sunset in Solara Bay. This original, bounded coastal district has 15 connected streets, two parks, a pier, moving traffic and animated pedestrians. The orange player arrow on the minimap shows your heading. Mint dots indicate contacts. Use the ••• menu for wet or dry roads and daylight or sunset. H toggles the driving interface. Low graphics reduces the crowds and traffic and skips the extra reflection pass.
+
+Four local routes award a new paint finish for the coupe. Meet Isla on the west sidewalk for a walk to the pier, deliver film reels for Ravi via Pier Street, take Kai’s boat course or fly a survey for Zoe. Completing another route changes the finish. Your most recent finish is saved locally. Decorative street props and crowds can be passed through. Vehicle collisions use simplified stopping distances. The city, its traffic and special activities are exclusive to this fictional area.
+
+Use `?view=drive` to start on Westminster Bridge in London. Choose **Drive here** from the aerial view or **Drive** after landing to find a road near that location on the original Earth. Use the place selector for 33 starter areas. New streets load from OpenStreetMap via VersaTiles as you drive beyond the bundled data. This sends tile coordinates to the provider and requires internet access. Coverage varies. A location without nearby roads may require choosing another starting point.
 
 - W or ↑ accelerates. S or ↓ brakes, then reverses. A and D or the left and right arrows turn the wheel. Touch controls work together. Slow down for bends. The car stops at the edge of the drivable road network.
 - R realigns with the nearest street. C cycles through cockpit, chase and overhead views. Space pauses and Escape exits. Drag the windshield to look around or drag in chase view to orbit the car. Open `?view=drive&camera=chase` to start behind the car.
@@ -45,7 +49,7 @@ Use the on-screen travel buttons or the number keys to change modes within an ar
 | 3 | Boat | Launch at a stretch of nearby mapped water. W accelerates, S reverses and A/D steer. Bridges and shores stop the boat. If the area is inland, use the London shortcut. |
 | 4 | Fly | Start airborne. Use W/S for speed, A/D to bank, and E/Q to climb and descend. The plane can hover. Flight stays within loaded street tiles. Switch back to a ground mode to return to a street. |
 
-Jo and Max wave when you approach. Use **F** to open a nearby character’s voice notes or **M** for all four activities. Selecting one starts the route and plays the briefing. Follow the arrow and reach all three markers in order. Best times are stored in this browser for each area. Changing mode or resetting ends the current activity. Voice notes are prerecorded, with captions. Click or press a key once to enable audio. Sound on/off uses the game-wide preference.
+Use **F** to talk to a nearby host or **M** for all activities. Jo and Max offer four routes in every area, with four additional routes in Solara Bay. Isla sends a written message. The other five hosts send voice notes. Selecting one starts the route and plays the briefing. Follow the arrow and reach all three markers in order. Best times are stored in this browser for each area. Changing mode or resetting ends the current activity. Voice notes are prerecorded, with captions. Click or press a key once to enable audio. Sound on/off uses the game-wide preference.
 
 ### Highway tour
 
