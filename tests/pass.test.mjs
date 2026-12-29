@@ -36,7 +36,10 @@ test('The cascade channel stays navigable at each fall and excludes the road', (
     network = streetIndex([b]);
   const t = terrain({ blocks: new Map([['pass', b]]), network, pass: { ceiling: () => 0 } });
   const p = network.spawn(0, 0, 0);
-  assert.ok(t.launch(p));
+  const berth = t.launch(p);
+  assert.ok(berth);
+  assert.ok(berth.x < bank(berth.z) - 4);
+  assert.ok(!t.navigable({ x: bank(0) - 1, z: 0 }));
   assert.ok(t.walkable(p));
   for (const z of cascades) {
     const x = (bank(z) + farBank(z)) / 2;

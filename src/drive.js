@@ -40,7 +40,9 @@ async function launch() {
     antialias: false,
     powerPreference: 'high-performance',
   });
+  let pendingResize = false;
   function resize() {
+    pendingResize = false;
     const factor = renderScale(
       innerWidth,
       innerHeight,
@@ -50,9 +52,17 @@ async function launch() {
       renderer.capabilities.maxTextureSize,
       budget.factor,
     );
-    renderer.setDrawingBufferSize(innerWidth, innerHeight, factor);
+    if (
+      canvas.width !== Math.floor(innerWidth * factor) ||
+      canvas.height !== Math.floor(innerHeight * factor)
+    )
+      renderer.setDrawingBufferSize(innerWidth, innerHeight, factor);
   }
-  addEventListener('resize', resize);
+  // Changing the drawing buffer clears it. Wait for the next render
+  // instead of clearing mid-frame on rotation or while a dialog is open.
+  addEventListener('resize', () => {
+    pendingResize = true;
+  });
   resize();
   const panel = el('destinations'),
     query = el('query'),
@@ -123,7 +133,7 @@ async function launch() {
       save();
       budget.factor = 1;
       budget.reset();
-      resize();
+      pendingResize = true;
       if (key === 'quality') car.reload().catch(fail);
     };
   }
@@ -133,7 +143,7 @@ async function launch() {
     previous = now;
     try {
       if (!document.hidden && !panel.open) {
-        if (settings.resolution === 'auto' && budget.sample(dt)) resize();
+        if (pendingResize || (settings.resolution === 'auto' && budget.sample(dt))) resize();
         car.draw(Math.min(0.12, dt));
       }
       requestAnimationFrame(tick);

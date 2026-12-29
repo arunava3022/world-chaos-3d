@@ -1,3 +1,4 @@
+import { bank, farBank } from './pass-map.js';
 // Local coordinates in metres. All activities start from the current street
 // window, using the same map polygons as the visible roads and riverbanks.
 export const offset = (p, d, l = 0) => ({
@@ -55,10 +56,11 @@ export function terrain(w) {
     }
   }
   const loaded = ({ x, z }) =>
-    (!w.pass||(x>=-285&&x<=630&&Math.abs(z)<=1250))&&tiles.some((t) => x >= t.ox && x < t.ox + t.scale && z >= t.oz && z < t.oz + t.scale);
+    (!w.pass || (x >= -285 && x <= 630 && Math.abs(z) <= 1250)) &&
+    tiles.some((t) => x >= t.ox && x < t.ox + t.scale && z >= t.oz && z < t.oz + t.scale);
   const wet = ({ x, z }) => lakes.some((l) => contains(l, x, z));
   function ceiling({ x, z }) {
-    if(w.pass)return w.pass.ceiling({x,z});
+    if (w.pass) return w.pass.ceiling({ x, z });
     let h = 0;
     const cell = walls.get(Math.floor(x / 40) + 65536 * Math.floor(z / 40));
     if (cell) for (const b of cell) if (b.high > h && contains(b, x, z)) h = b.high;
@@ -70,6 +72,7 @@ export function terrain(w) {
     return h;
   }
   function navigable(p) {
+    if (w.pass) return Math.abs(p.z) < 996 && p.x > farBank(p.z) + 7 && p.x < bank(p.z) - 4;
     if (!wet(p)) return false;
     const r = w.network.nearest(p.x, p.z);
     return !r || r.d > r.r.width / 2 + 1.6;
@@ -79,7 +82,7 @@ export function terrain(w) {
     const { x, z } = p,
       r = w.network.nearest(x, z);
     if (r && r.d < r.r.width / 2 + 0.52) return true;
-    if (w.pass||wet(p)) return false;
+    if (w.pass || wet(p)) return false;
     return !walls.get(Math.floor(x / 40) + 65536 * Math.floor(z / 40))?.some((b) => contains(b, x, z));
   }
   // Prefer a nearby launch point with open water straight ahead. A course
@@ -197,7 +200,8 @@ export const jobs = {
     npc: 'Max',
     unit: 'Buoy',
     radius: 4,
-    description: 'Hey, I’ve got the boat ready. See those orange buoys? Take her out and check all three for me.',
+    description:
+      'Hey, I’ve got the boat ready. See those orange buoys? Take her out and check all three for me.',
   },
   plane: {
     name: 'Sky circuit',
