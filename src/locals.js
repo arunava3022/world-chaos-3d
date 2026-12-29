@@ -280,6 +280,20 @@ export function locals() {
         npc.ok = !!npc.base;
         return;
       }
+      if (w.pass) {
+        const stretch = w.network.nearest(center.x, center.z).r;
+        const dir = Math.cos(yaw - p.yaw) < 0 ? -1 : 1;
+        const circuit = w.network.roads;
+        const near = circuit.indexOf(stretch);
+        const r = circuit[(near + dir * [1, 2, 3, 5, 6, 9, 12, 16][i] + circuit.length) % circuit.length];
+        npc.base = offset(
+          { ...r.a, yaw: Math.atan2(dir * r.dx, -dir * r.dz) },
+          2,
+          (i === 1 || i === 5 ? -1 : 1) * 5.69,
+        );
+        npc.ok = true;
+        return;
+      }
       const edge = (road.r.width * 0.5 + 0.28) * side * (i % 3 === 2 ? -1 : 1);
       const base = offset(center, [6, 11, 13, 22, 38, 54, 69, 89][i], edge);
       npc.base = base;
@@ -313,7 +327,7 @@ export function locals() {
       const host = w.bay || i < 2;
       body.visible = !!ok && !fly && !sail && (host || !w.low || i < 4);
       if (!body.visible) return;
-      const point = offset(base, host ? 0 : Math.sin(time * 0.235 + i) * 6);
+      const point = offset(base, host || w.pass ? 0 : Math.sin(time * 0.235 + i) * 6);
       if (!w.terrain.walkable(point)) {
         body.visible = false;
         return;
@@ -332,6 +346,21 @@ export function locals() {
         limbs[0].rotation.x = 2.24 + 0.28 * Math.sin(time * 4);
         limbs[0].rotation.z = -0.58 + 0.18 * Math.sin(time * 4);
       } else limbs[0].rotation.z = -0.119;
+      if ((w.pass && !host) || (range < 38 && time - w.honk < 2.4)) {
+        const beat = time * (i % 2 ? 5 : 7) + i;
+        body.rotation.y = -heading(point, p) + 0.21 * Math.sin(beat);
+        body.rotation.z = 0.095 * Math.cos(beat);
+        body.position.y = (i % 3 === 0 ? 0.34 : 0.074) * Math.max(0, Math.sin(beat));
+        limbs[0].rotation.z = -0.4;
+        limbs[2].rotation.z = 0.4;
+        limbs[0].rotation.x = 2.25 + 0.57 * Math.cos(beat);
+        limbs[2].rotation.x = (i % 2 ? 2.28 : 0.47) + 0.51 * Math.sin(beat);
+        limbs[1].rotation.x = 0.19 * Math.sin(beat);
+        limbs[3].rotation.x = -limbs[1].rotation.x;
+      } else {
+        body.rotation.z = 0;
+        limbs[2].rotation.z = 0.119;
+      }
       if (host && range < 10 && (!w.contact || w.contact.range > range))
         w.contact = { name: hosts[i].name, range, point };
     });
@@ -420,6 +449,17 @@ export function promenadeCrowd(group, low) {
       limbs[2].rotation.x = -step + (run ? 0.53 : 0);
       limbs[1].rotation.x = -step;
       limbs[3].rotation.x = step;
+      const cheer = time - w.honk;
+      body.rotation.z = 0;
+      if (r2 < 1200 && cheer > (id % 6) * 0.06 && cheer < 1.9 + (id % 4) * 0.22) {
+        body.rotation.y = -heading({ x: px, z: pz }, w.car);
+        const beat = time * 8 + id;
+        if (id % 3 === 0) body.rotation.y += Math.min(pi * 2, cheer * 5);
+        body.rotation.z = 0.16 * Math.sin(beat);
+        body.position.y += Math.max(0, Math.sin(beat)) * 0.33;
+        limbs[0].rotation.x = 2.36 + Math.cos(beat) * 0.51;
+        limbs[2].rotation.x = 2.19 - Math.sin(beat) * 0.61;
+      }
       body.updateMatrixWorld(true);
       for (let i = 0; i < parts.length; i++) {
         meshes[i].setMatrixAt(idx, parts[i].matrixWorld);

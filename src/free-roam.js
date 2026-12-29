@@ -110,6 +110,7 @@ export function freeRoam(settings, soundOption, change, resume) {
     cancel();
     audio.vehicle(mode);
     w.mode = mode;
+    el('horn').hidden = mode !== 'car';
     w.car = p;
     w.contact = null;
     w.mini = null;
@@ -309,7 +310,20 @@ export function freeRoam(settings, soundOption, change, resume) {
     };
   window.addEventListener('pointerdown', audio.unlock, true);
   window.addEventListener('keydown', audio.unlock, true);
+  function honk() {
+    if (!w || w.mode !== 'car') return;
+    const time = w.uniforms.elapsed.value;
+    if (time - (w.honk ?? -1) < 0.42) return;
+    w.honk = time;
+    w.idle = false;
+    audio.horn();
+  }
+  el('horn').onclick = honk;
   function keydown(code) {
+    if (code === 'KeyJ') {
+      honk();
+      return true;
+    }
     if (code === 'Escape' && (!panel.hidden || !more.hidden)) {
       close();
       return true;

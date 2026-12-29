@@ -4,17 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#03060c">
-  <title>WORLD CHAOS 3D</title>
+  <title>World Drive</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
-<body data-mode="menu">
-  <div id="space"></div>
-  <canvas id="planet" aria-label="3D Earth. Drag to orbit. In the editor, drag a continent to move it."></canvas>
-  <div id="flare"></div>
-  <div id="shade"></div>
-  <div id="dive"></div>
-
+<body>
+  <canvas id="planet" aria-label="World Drive"></canvas>
+  <div id="loading"><strong>WORLD <em>DRIVE</em></strong><span id="progress">Preparing your car…</span></div>
   <section id="cockpit" hidden aria-label="Open world">
     <div id="streetGlass" aria-label="Drag to look out of the car"></div>
     <div class="interior" aria-hidden="true">
@@ -30,7 +26,7 @@
     </div>
     <div id="motorSpeed"><span id="driveGear">D</span><b id="streetKph">0</b><small>KM/H</small></div>
     <div id="motorBar">
-      <button id="backStreet">‹ Exit</button>
+      <button id="backStreet" aria-label="World Drive · Find roads and settings" title="Find a city or change graphics (Esc)">World Drive <span aria-hidden="true">⌕</span></button>
       <select id="streetPlace" aria-label="Drive in a place"><option value="here" hidden>Map location</option></select>
       <button id="streetView" title="Change view (C)">Chase</button>
       <button id="roamSound" title="Toggle sound">Sound on</button>
@@ -45,8 +41,8 @@
       </div>
       <div id="roamActions"><button id="missions">Activities</button><button id="talk" hidden></button></div>
       <div id="morePanel" hidden>
-        <button id="streetLight">Sunset</button><button id="wetRoad">Dry roads</button><button id="tourStreet">Highway tour</button>
-        <button id="seeStreet">Aerial</button><button id="streetBlur" title="Speed-sensitive motion blur" aria-pressed="true">Blur · Auto</button>
+        <button id="streetLight">Sunset</button><button id="wetRoad">Dry roads</button><button id="assist">Bend assist on</button>
+        <button id="travelSearch">Find a city</button><button id="streetBlur" title="Speed-sensitive motion blur" aria-pressed="true">Blur · Auto</button>
       </div>
       <article id="jobPanel" hidden>
         <div class="jobHeader"><strong id="jobTitle">Activities</strong><button id="closeJobs" aria-label="Close activities">×</button></div>
@@ -64,7 +60,7 @@
       <div><strong id="streetName"></strong><small id="streetCoord"></small></div>
     </div>
     <div id="streetStatus" role="status" hidden></div>
-    <div id="motorTools"><button id="recenterStreet">Realign</button><button id="park">Pause</button></div>
+    <div id="motorTools"><button id="horn" title="Honk and watch the crowd (J)">Horn</button><button id="recenterStreet">Realign</button><button id="park">Pause</button></div>
     <div id="pedals">
       <button data-pedal="left" aria-label="Steer left">‹</button><button data-pedal="right" aria-label="Steer right">›</button>
       <button data-pedal="brake">Brake / R</button><button data-pedal="gas">Gas</button>
@@ -72,280 +68,17 @@
     <div id="motorHelp">W / S &nbsp; Gas &amp; reverse &nbsp; · &nbsp; A / D &nbsp; Steer &nbsp; · &nbsp; C &nbsp; View &nbsp; · &nbsp; R &nbsp; Realign</div>
     <a id="streetCredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap · VersaTiles · Mapzen</a>
   </section>
-  <section id="survey" aria-label="Aerial explorer">
-
-    <canvas id="streetNames" hidden aria-hidden="true"></canvas>
-    <div class="skybar">
-      <button data-action="menu" id="earthBrand" title="World Chaos 3D main menu" data-icon="back">Main menu</button>
-      <button data-action="places" id="earthSearch" data-icon="search">Search Earth</button>
-      <button data-action="streets" id="roadLayer" aria-pressed="false" title="Roads and map labels" data-icon="map"><span>Roads</span></button>
-      <button data-action="edit" data-icon="create" id="earthBuild">World editor</button>
-    </div>
-    <div id="skySources">
-      <select id="riverMenu" aria-label="Explore rivers"><option value="">Rivers</option></select>
-      <button data-action="worldview">NASA Worldview</button>
-      <a id="googleEarth" title="Open this location in Google Earth in a new tab" target="_blank" rel="noopener">Google Earth ↗</a>
-    </div>
-    <div id="weatherPanel">
-      <select id="climate" title="Snow and weather" aria-label="Weather effects">
-        <option value="photo">Natural light</option>
-        <option value="gold">Golden hour</option>
-        <option value="overcast">Overcast</option>
-        <option value="rain">Rainfall</option>
-        <option value="now">Local weather</option>
-        <option value="winter">Snowstorm</option>
-      </select>
-      <select id="pixels" aria-label="Render resolution" title="Render resolution">
-        <option value="auto">Auto</option>
-        <option value="1080">1080p</option>
-        <option value="1440">1440p</option>
-        <option value="2160">4K UHD</option>
-      </select>
-      <span id="forecast"  role="status"></span>
-    </div>
-    <div id="driver" hidden>
-      <div id="windshield" aria-label="Drag to look around"></div>
-      <div id="roadLoad" role="status">Preparing terrain…</div>
-      <div class="driveTop">
-        <button id="leaveDrive">Exit</button>
-        <select id="leg" aria-label="Jump to a route stop"></select>
-        <button id="skipDrive">Next stop</button>
-        <button id="exploreDrive">Explore here</button>
-      </div>
-      <button id="reduceHud">Hide controls</button>
-      <div id="dash">
-        <div class="driveData">
-          <div><span class="driveCap">World drive · Fictional highway</span>
-          <strong id="driveNext"></strong><small id="driveInfo"></small></div>
-          <div class="speed"><b id="driveSpeed">90</b> km/h</div>
-        </div>
-        <div class="routeBar">
-          <input type="range" id="odometer" min="0" value="0" step="1" aria-label="Position along world drive">
-          <output id="driveDistance"></output>
-        </div>
-        <div class="driveControls">
-          <button id="veerLeft" aria-label="Steer left">‹</button>
-          <button id="veerRight" aria-label="Steer right">›</button>
-          <button id="halt">Pause</button>
-          <select id="pace" aria-label="Cruise speed">
-            <option value="45">45 km/h</option><option value="90" selected>90 km/h</option>
-            <option value="130">130 km/h</option><option value="450">5× tour</option>
-            <option value="1800">20× tour</option>
-          </select>
-          <button id="viewDrive" title="Cycle driving camera">Driver</button>
-          <span class="driveHint">W / S speed · A / D steer · C camera</span>
-        </div>
-        <div class="attribution"><span id="driveSource"></span>
-          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
-          <a href="https://tiles.maps.eox.at/" target="_blank" rel="noopener">EOX</a>
-          <button data-action="sources">Data credits</button>
-        </div>
-      </div>
-    </div>
-    <div id="reading">
-      <button id="worldDrive" data-icon="play">Drive here</button>
-      <div id="routeStatus" role="status"></div>
-      <div id="mapStatus" role="status"></div>
-      <div class="kicker" id="province"></div>
-      <div class="destinationLine"><h2 id="pointName"></h2>
-        <button data-action="tourNext" title="Next aerial view" data-icon="next"></button>
-      </div>
-      <div id="positionText"></div>
-      <div class="groundLinks">
-        <button data-action="panorama" hidden>AI ground view</button>
-        <button data-action="planetView" data-icon="globe">Orbit</button>
-        <button data-action="sandbox" data-icon="play" title="Visit this site in the generated world">Simulation</button>
-        <button data-action="tips" title="Aerial controls" data-icon="help"></button>
-      </div>
-    </div>
-    <div id="earthTools">
-      <button data-action="north" title="Face north"><span id="needle"><b>N</b><i></i></span></button>
-      <button data-action="plan" title="Top-down map">2D</button>
-      <button data-action="motion" title="Auto orbit" data-icon="right"></button>
-      <button data-action="dragMode" title="Drag to pan" data-icon="move"></button>
-      <button data-action="airIn" data-icon="plus" title="Zoom in"></button>
-      <button data-action="airOut" data-icon="minus" title="Zoom out"></button>
-    </div>
-    <div id="upgradeResult" role="status" hidden></div>
-    <input id="previousGame" type="file" accept=".html,text/html" hidden>
-    <div id="sourceLine">
-      <button id="mapUpgrade" hidden title="Add higher-resolution maps from an earlier HTML file on your device">Import maps</button>
-      <span id="mapCredits"></span><a id="flowCredit" hidden target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a><a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>© OpenStreetMap</a><button data-action="sources">Data credits</button>
-    </div>
-  </section>
-  <header>
-    <svg class="brand menu" viewBox="0 0 68 54" fill="currentColor" aria-hidden="true">
-      <g transform="rotate(-29 34 27)">
-        <path d="M12 23A22.4 22.4 0 0 1 55.8 22H44L34 12 23 23ZM12 32H23L34 43 45 32H56A22.5 22.5 0 0 1 12 32Z"/>
-        <path d="m25 23 9-9 9 9Zm0 9h18l-9 9ZM0 29l13-4h55l-13 5H0Z"/>
-      </g>
-    </svg>
-    <div class="edit row">
-      <button class="square" data-action="menu" data-icon="back" title="Main menu"></button>
-      <h2>World editor</h2>
-    </div>
-    <div class="explore row terrainActions">
-      <button class="secondary" data-action="edit" data-icon="back">Editor</button>
-      <button class="secondary places" data-action="places">Places</button>
-      <button class="secondary" data-action="map" data-icon="map" title="Terrain map and Google Maps"><span>Map</span></button>
-      <button class="secondary" data-action="orbit" data-icon="globe" title="View from orbit"><span>Orbit</span></button>
-    </div>
-    <div class="row right">
-      <div class="edit row edit-actions">
-        <button data-action="undo" data-icon="undo" class="square" title="Undo (Ctrl + Z)"></button>
-        <button data-action="redo" data-icon="redo" class="square" title="Redo (Ctrl + Y)"></button>
-        <button data-action="reset" data-icon="reset" class="square" title="Reset Earth"></button>
-        <button data-action="save" data-icon="save" class="secondary" title="Save world"><span>Save world</span></button>
-        <button data-action="enter" data-icon="play" class="primary" title="Enter world"><span>Enter world</span></button>
-      </div>
-      <button class="secondary menu places" data-action="places" data-icon="pin">Places</button>
-      <button data-action="sound" data-icon="sound" class="square menu" title="Mute sound"></button>
-      <button data-action="fullscreen" data-icon="full" class="square desktop" title="Fullscreen"></button>
-      <button data-action="settings" data-icon="settings" class="square" title="Settings"></button>
-    </div>
-  </header>
-
-  <main class="menu">
-    <div class="eyebrow"><i></i><i></i><i></i>Planetary sandbox</div>
-    <h1>
-      <span class="sr-only">World Chaos 3D</span>
-      <svg viewBox="0 0 679 208" role="img" aria-label="World Chaos 3D" preserveAspectRatio="xMinYMid meet">
-        <defs>
-          <linearGradient id="metal" x2="0" y2="1">
-            <stop stop-color="#fff"/><stop offset=".6" stop-color="#f3f6fb"/><stop offset="1" stop-color="#b9c6d6"/>
-          </linearGradient>
-          <linearGradient id="fire" x2="0" y2="1"><stop stop-color="#ff902c"/><stop offset="1" stop-color="#ff510c"/></linearGradient>
-          <path id="o" d="M18 0H88L105 17V79L88 96H17L0 79V18ZM30 23 26 27V69L30 73H75L79 69V27L75 23Z"/>
-        </defs>
-        <g fill-rule="evenodd" fill="url(#metal)">
-          <path d="M0 0H27L40 61 55 10H80L95 61 108 0H134L109 96H82L67 51 52 96H25Z"/>
-          <use href="#o" x="139"/>
-          <path transform="translate(254)" d="M0 0H87L104 17V52L87 69H83L107 96H75L51 68H26V96H0ZM26 22V47H74L78 43V26L74 22Z"/>
-          <path d="M371 0H398V73H456V96H371Z"/>
-          <path transform="translate(465)" d="M0 0H82L105 23V73L82 96H0ZM26 23V73H69L78 64V32L69 23Z"/>
-        </g>
-        <g fill-rule="evenodd" transform="translate(0 108)" fill="url(#metal)">
-          <path d="M18 0H88L105 17V34H78V27L74 23H31L27 27V69L31 73H74L78 69V62H105V79L88 96H18L1 79V17Z"/>
-          <path d="M115 0H142V36H191V0H218V96H191V60H142V96H115Z"/>
-          <path transform="translate(224)" d="M0 96 46 0H79L125 96H96L89 80H36L29 96ZM46 59H79L62.5 23Z"/>
-          <use href="#o" x="351"/>
-          <path transform="translate(465)" d="M17 0H104V22H30L26 26V34L30 38H89L106 55V79L89 96H0V74H76L80 70V62L76 58H17L0 41V17Z"/>
-        </g>
-        <g transform="translate(592 108) skewX(-9) scale(.401 .425)" fill="url(#fire)" fill-rule="evenodd">
-          <path d="M0 0H86L102 16V37L91 48L102 59V80L86 96H0V74H73L77 70V62L73 58H25V38H73L77 34V26L73 22H0Z"/>
-          <path transform="translate(114)" d="M0 0H82L105 23V73L82 96H0ZM26 23V73H69L78 64V32L69 23Z"/>
-        </g>
-      </svg>
-    </h1>
-    <nav aria-label="Main menu">
-      <button class="primary" data-action="aerial" data-icon="globe">Explore Earth<span class="chevron"></span></button>
-      <button class="secondary" data-action="edit" data-icon="create">Create world<span class="chevron"></span></button>
-      <button class="secondary" data-action="enter" data-icon="play">Enter world<span class="chevron"></span></button>
-      <div class="shortcuts">
-        <button class="secondary" data-action="highway">Open world</button>
-        <button class="secondary" data-action="simulate">Simulation</button>
-      </div>
-    </nav>
-  </main>
-
-  <section class="edit" id="panel" aria-label="Continent controls">
-    <div class="panelTitle"><span>Continents</span><span>07</span></div>
-    <div id="continents"></div>
-    <div class="rotate">
-      <button data-action="left" data-icon="left" title="Rotate counterclockwise (Q)"></button>
-      <button data-action="focus" data-icon="focus" title="Center selected continent">Focus</button>
-      <button data-action="right" data-icon="right" title="Rotate clockwise (E)"></button>
-    </div>
-    <div class="landingTools">
-      <button data-action="demo" title="Try a collision between Africa and South America">Try collision</button>
-      <button data-action="pin" data-icon="pin" title="Pick a landing site">Pin</button>
-    </div>
-  </section>
-  <div id="siteMarker" class="edit" hidden><span></span><b></b></div>
-  <div class="explore" id="location" hidden><div><small></small><strong></strong></div><button data-action="next" data-icon="next" title="Next landing site"></button></div>
-  <div class="explore" id="trips" hidden>
-    <button data-action="airSite">Aerial</button>
-    <button data-action="localDrive" title="Drive on the original street map">Drive</button>
-    <button data-action="road" title="Ride the simulated mountain route">Scenic ride</button>
-    <button data-action="wild">Wildlife</button>
-    <button data-action="lava">Volcano</button>
-    <button data-action="pauseRide">Pause</button>
-    <button data-action="free">Fly</button>
-  </div>
-  <div class="edit" id="selection" aria-live="polite"></div>
-  <div class="explore" id="crosshair"></div>
-  <div class="explore" id="flight-info"><span>Altitude</span> <b id="km">637</b> KM</div>
-  <div class="explore" id="stick"><div></div></div>
-  <div class="tools">
-    <button class="explore square desktop" data-action="look" data-icon="mouse" title="Capture mouse"></button>
-    <button class="square" data-action="in" data-icon="plus" title="Zoom in"></button>
-    <button class="square" data-action="out" data-icon="minus" title="Zoom out"></button>
-  </div>
-
-  <footer>
-    <button class="text" data-action="help" data-icon="help">How to play</button>
-    <div class="hints menu">
-      <span data-icon="mouse">Drag to rotate</span><i></i><span data-icon="wheel">Scroll to zoom</span>
-    </div>
-    <div class="hints edit">
-      <span data-icon="move">Drag land to move</span><i></i><span data-icon="mouse">Drag ocean to orbit</span><i></i><span><kbd>Q</kbd><kbd>E</kbd> Rotate</span>
-    </div>
-    <div class="hints explore">
-      <span><kbd>WASD</kbd> Fly</span><i></i><span data-icon="mouse" id="look-hint">Drag to look</span><i></i><span data-icon="wheel">Altitude</span>
-    </div>
-    <div class="touch-hint"></div>
-  </footer>
-  <dialog id="modal" aria-labelledby="dialog-title">
-    <div class="dialog-head row">
-      <h2 id="dialog-title"></h2><button data-action="close" data-icon="close" class="square" title="Close"></button>
-    </div>
-    <div id="content"></div>
+  <dialog id="destinations">
+    <header><h1>WORLD <em>DRIVE</em></h1><button id="closeAtlas" aria-label="Close">×</button></header>
+    <form id="lookup"><label for="query">Find your next road</label>
+      <input type="search" id="query" autocomplete="off" placeholder="City, latitude and longitude, or map URL">
+    </form>
+    <div id="results"></div>
+    <div class="shortcuts"><button id="pass">Silverpine Pass</button><button id="bay">Solara Bay</button><button id="london">London</button></div>
+    <p>33 mapped areas and two fictional drives are included. Other streets load online from OpenStreetMap via VersaTiles, which receives the tile coordinates.</p>
+    <footer><label>Graphics <select id="quality"><option value="low">Low</option><option value="medium">Balanced</option><option value="high">High</option></select></label>
+    <label>Resolution <select id="resolution"><option value="auto">Auto</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">4K</option></select></label></footer>
+    <p>W / S accelerate and brake · A / D steer · C view · B bend assist on Silverpine · F talk · M activities · H hide controls · J horn</p>
   </dialog>
-  <dialog id="worldview" aria-label="NASA satellite imagery">
-    <div id="observations"></div>
-    <div class="obsCard obsHeader">
-      <button id="obsClose" title="Back to aerial view" data-icon="back"></button>
-      <strong>NASA Worldview</strong>
-      <select id="obsLayer" aria-label="Satellite layer">
-        <option value="viirs">VIIRS · NOAA-20</option>
-        <option value="aqua">MODIS · Aqua</option>
-        <option value="night">City lights · 2012</option>
-        <option value="marble">Blue Marble</option>
-      </select>
-    </div>
-    <div id="obsTime" class="obsCard">
-      <button id="obsPrevious" title="Previous day">‹</button>
-      <input id="obsDate" type="date" aria-label="Observation date">
-      <button id="obsNext" title="Next day">›</button>
-    </div>
-    <div id="obsTarget"></div>
-    <div id="obsStatus" role="status"></div>
-    <div class="obsCard obsLocation">
-      <small id="obsPoint"></small>
-      <button id="obsDive">Explore in 3D</button>
-    </div>
-    <div class="obsCard obsZoom">
-      <button id="obsIn" data-icon="plus" title="Zoom in"></button>
-      <button id="obsOut" data-icon="minus" title="Zoom out"></button>
-    </div>
-    <div class="obsFoot">NASA EOSDIS GIBS
-      <a id="obsLink" target="_blank" rel="noopener">Worldview ↗</a>
-      <a id="obsEarth" target="_blank" rel="noopener">Google Earth ↗</a>
-    </div>
-  </dialog>
-  <div id="toast" role="status"></div>
-  <section id="mapBackup" hidden aria-label="Satellite map">
-    <canvas id="backupSurface" aria-label="Drag the map to pan"></canvas>
-    <div class="backupTop"><strong>World Chaos · 2D</strong>
-      <select id="backupPlaces" aria-label="View river"></select>
-      <button id="retry3D">3D main menu</button></div>
-    <div class="backupBottom"><span id="backupStatus" role="status"></span>
-      <button id="backupOut" aria-label="Zoom out">−</button>
-      <button id="backupIn" aria-label="Zoom in">+</button></div>
-    <small>© OpenStreetMap · EOX · NASA · USGS · swisstopo</small>
-  </section>
-  <div id="loading"><span></span><strong id="loadMessage">Loading Earth…</strong>
-    <a href="?map=1&amp;river=ganges" id="quickMap">Open 2D river map</a></div>
   <script src="game.js"></script>
-</body>
-</html>
+</body></html>

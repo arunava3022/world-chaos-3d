@@ -114,12 +114,12 @@ export function moveCar(car,network,input,dt,blocked){
     const throttle=input.gas-input.brake;
     const slowing=throttle*car.speed<0;
     const sign=Math.sign(car.speed);
-    const drag=.36+.023*car.speed**2;
-    if(throttle)car.speed+=h*(throttle*(slowing?9:car.speed<0?3:5.4)-sign*drag);
+    const drag=.4+.0024*car.speed**2;
+    if(throttle)car.speed+=h*(throttle*(slowing?15:car.speed<0?4:8.2)-sign*drag);
     else car.speed=sign*Math.max(0,Math.abs(car.speed)-h*(drag+1.2));
-    car.speed=Math.max(-6,Math.min(car.speed,24));
+    car.speed=Math.max(-6,Math.min(car.speed,55));
     car.steer+=(input.turn-car.steer)*(1-Math.exp(-h*(input.turn?7.8:12)));
-    const ds=car.speed*h,angle=.59/(1+.009*car.speed**2)*car.steer;
+    const ds=car.speed*h,angle=.59/(1+.004*car.speed**2)*car.steer;
     const dyaw=ds*Math.tan(angle)/2.68;
     const x=car.x+Math.sin(car.yaw+dyaw/2)*ds,z=car.z-Math.cos(car.yaw+dyaw/2)*ds;
     const near=network.nearest(x,z);

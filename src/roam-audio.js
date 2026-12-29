@@ -43,6 +43,27 @@ export function roamAudio(settings) {
     unlocked = true;
     sync();
   }
+  let context;
+  function horn() {
+    if (!running || paused || !settings.sound || !window.AudioContext) return;
+    context ??= new AudioContext();
+    if (context.state === 'suspended') context.resume().catch(() => {});
+    const now = context.currentTime,
+      gain = context.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.049, now + 0.022);
+    gain.gain.setValueAtTime(0.048, now + 0.245);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+    gain.connect(context.destination);
+    for (const frequency of [403, 496]) {
+      const buzz = context.createOscillator();
+      buzz.type = 'sawtooth';
+      buzz.frequency.value = frequency;
+      buzz.connect(gain);
+      buzz.start(now);
+      buzz.stop(now + 0.35);
+    }
+  }
   function stopNote() {
     if (voice) voice.pause();
     voice = null;
@@ -66,6 +87,7 @@ export function roamAudio(settings) {
     engine.volume = (0.093 + 0.155 * power) * (voice && !voice.paused ? 0.4 : 1);
   }
   return {
+    horn,
     unlock,
     note,
     stopNote,

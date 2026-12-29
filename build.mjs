@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 
 await build({
-  entryPoints: ['src/main.js'],
+  entryPoints: ['src/drive.js'],
   bundle: true,
   outfile: 'game.js',
   target: 'es2020',
@@ -52,6 +52,7 @@ function compactPack(bytes,region=null){
 
 const assets = {};
 for (const file of readdirSync('assets')) {
+  if(!/^(auto-.*\.dat|(coat|hide)-.*\.png|.*\.mp3|.*\.woff2|(road|rock|sky|sunset)\.webp|alps\.dat|manhattan\.dat)$/.test(file))continue;
   const type = types[file.split('.').at(-1)];
   if (!type) continue;
   let bytes=readFileSync('assets/'+file);
@@ -90,4 +91,4 @@ const css = read('style.css').replace(
 const resources = Object.fromEntries(Object.entries(assets).filter(([name]) => !name.endsWith('woff2')));
 const shell={html:read('index.html'),notice:read('NOTICE.txt')};
 const html=portableHTML(shell,css,read('game.js'),resources);
-writeFileSync('../WORLD-CHAOS-3D.html',html);
+writeFileSync('../World-Drive.html',html);

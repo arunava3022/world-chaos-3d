@@ -1,3 +1,4 @@
+import { planar } from './planar.js';
 import { promenadeCrowd } from './locals.js';
 import * as T from 'three';
 import { skyVert, skyFrag, surfaceFrag, worldVert, facadeVert, facadeFrag } from './bay-shaders.js';
@@ -454,13 +455,14 @@ export function bayScene(world) {
   shade.translate(100, 512);
   const texture = new T.CanvasTexture(can);
   texture.flipY = false;
+  const water = planar(world);
   const u = {
     ...world.uniforms,
     shade: { value: texture },
     wet: { value: 1 },
-    reflecting: { value: 0 },
-    mirror: { value: null },
-    reflectMatrix: { value: new T.Matrix4() },
+    reflecting: water.uniforms.mirrored,
+    mirror: water.uniforms.mirror,
+    reflectMatrix: water.uniforms.projection,
   };
   skyline(block, group, u, shade);
   const cull = promenade(group, block, shade, world.low);
@@ -485,52 +487,17 @@ export function bayScene(world) {
   group.add(field);
   const fleet = traffic(group, world.low),
     crowd = promenadeCrowd(group, world.low);
-  const copy = new T.PerspectiveCamera(),
-    target = world.low ? null : new T.WebGLRenderTarget(world.high ? 768 : 448, world.high ? 432 : 252);
-  let last = -1,
-    lag = 0,
-    lastDusk;
   function draw(renderer, cam, dt) {
     cull(cam);
     const time = u.elapsed.value;
     wheel.rotation.z = time * 0.078;
     fleet.update(world, time);
     crowd(world, time);
-    if (!target || cam.position.y > 35 || (!u.wet.value && cam.position.x > 65)) {
-      u.reflecting.value = 0;
-      return;
-    }
-    lag = T.MathUtils.clamp(lag + (dt > 0.036 ? 1 : -0.3), 0, 12);
-    if (
-      last >= 0 &&
-      lastDusk === u.dusk.value &&
-      time - last < (lag > 6 ? 0.16 : 0.046) &&
-      u.reflecting.value
-    )
-      return;
-    last = time;
-    lastDusk = u.dusk.value;
-    copy.copy(cam);
-    copy.position.y *= -1;
-    copy.rotation.x *= -1;
-    copy.rotation.z *= -1;
-    copy.updateMatrixWorld();
-    u.reflectMatrix.value.multiplyMatrices(copy.projectionMatrix, copy.matrixWorldInverse);
-    field.visible = false;
-    const old = renderer.getRenderTarget();
-    try {
-      renderer.setRenderTarget(target);
-      renderer.render(world.scene, copy);
-    } finally {
-      renderer.setRenderTarget(old);
-      field.visible = true;
-    }
-    u.mirror.value = target.texture;
-    u.reflecting.value = 1;
+    water.render(renderer, cam, dt, field, u.wet.value || cam.position.x < 65);
   }
   function dispose() {
     group.removeFromParent();
-    target?.dispose();
+    water.dispose();
     texture.dispose();
     group.traverse((o) => {
       o.geometry?.dispose();

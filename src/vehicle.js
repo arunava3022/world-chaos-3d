@@ -27,7 +27,7 @@ function materials(photo) {
     new T.MeshStandardMaterial({ color, metalness, roughness, side: T.DoubleSide });
   const led = (color) => new T.MeshBasicMaterial({ color, side: T.DoubleSide });
   const paint = new T.MeshPhysicalMaterial({
-    color: 0x008baa,
+    color: 0xd53a18,
     metalness: 0.56,
     roughness: 0.39,
     clearcoat: 1,
@@ -282,7 +282,7 @@ function coupe(m) {
   ctx.fillStyle = '#131723';
   ctx.font = 'bold 72px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('ROAM', 192, 72);
+  ctx.fillText('DRIVE', 192, 72);
   const plate = new T.CanvasTexture(label);
   plate.colorSpace = T.SRGBColorSpace;
   box(m.trim, 0, 0.508, 2.23, 0.544, 0.15, 0.052, 0.024);

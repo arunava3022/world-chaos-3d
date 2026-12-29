@@ -1,7 +1,7 @@
 {
-  "name": "world-chaos-3d",
+  "name": "world-drive",
   "version": "1.0.0",
-  "description": "An offline Three.js planetary sandbox with seven movable continents.",
+  "description": "Drive Silverpine Pass, Solara Bay and mapped streets around the world.",
   "scripts": {
     "build": "node build.mjs",
     "start": "python3 -m http.server 3000 --bind 0.0.0.0",

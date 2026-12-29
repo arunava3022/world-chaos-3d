@@ -1,3 +1,4 @@
+import {planar} from './planar.js';
 import * as T from 'three';
 import {foliage} from './forest.js';
 import {mosaic,regionalPack} from './imagery.js';
@@ -23,7 +24,9 @@ const vert=`
 `;
 const asphalt=weathered+`
   varying vec2 tex;
-  uniform sampler2D streets,stone,aerial;
+  uniform sampler2D streets,stone,aerial,mirror;
+  uniform mat4 projection;
+  uniform float mirrored;
   uniform vec3 bounds;
   uniform float elapsed;
   void main(){
@@ -42,7 +45,12 @@ const asphalt=weathered+`
     if(m.b>m.r*1.7&&m.g>m.r*1.5){
       float ripple=texture2D(stone,st*.36+vec2(.04,.01)*elapsed).g;
       float shine=pow(1.-abs(normalize(cameraPosition-p).y),4.);
-      c=mix(m,vec3(.65,.8,.88),shine*.48)+.18*(ripple-.45);
+      vec4 clip=projection*vec4(p,1.);
+      vec2 uv=clip.xy/max(.01,clip.w)*.5+.5;
+      float wave=texture2D(stone,p.xz*vec2(.19,.47)+vec2(.14,-.31)*elapsed).r-.41;
+      vec2 shift=vec2(.021*wave,.074*wave+.021*(ripple-.44));
+      vec3 reflection=mix(vec3(.65,.8,.88),texture2D(mirror,clamp(uv+shift,.002,.998)).rgb,mirrored);
+      c=mix(m*vec3(.46,1.11,.94),reflection,.14+shine*.61)+.21*(ripple-.45)+wave*.09;
     }
     vec3 outputColor=finishColor(c);
     if(cameraPosition.y>30.&&bounds.z>.1){
@@ -191,15 +199,17 @@ function stroke(c,roads,width,color,filter){
 export function buildBlock(world,cx,cz){
   const {blocks,network,uniforms,region}=world,group=new T.Group();
   const span=760,canvas=document.createElement('canvas');
-  canvas.width=canvas.height=world.low?1536:world.high?3072:2048;
+  canvas.width=canvas.height=world.low?1024:world.high?2560:1664;
   const c=canvas.getContext('2d',{alpha:false,willReadFrequently:true}),scale=canvas.width/span;
   c.scale(scale,scale);c.translate(span/2-cx,span/2-cz);
-  c.fillStyle=[4,15,25].includes(region)?'#baa57c':network.roads.length<1000?'#788950':'#a6a399';
+  c.fillStyle=[4,15,25].includes(region)?'#baa57c':network.roads.length<1000?'#788950':'#8a9172';
   c.fillRect(cx-span/2,cz-span/2,span,span);
   const local=network.roads.filter(({a,b})=>Math.min(a.x,b.x)<cx+380&&Math.max(a.x,b.x)>cx-380&&Math.min(a.z,b.z)<cz+380&&Math.max(a.z,b.z)>cz-380);
   const trees=[],rails=[],lamps=[];
+  const water=planar(world);let nearby=false;
   for(const block of blocks.values())for(const land of block.land){
     const water=land.type!=='park';
+    if(water&&!nearby)nearby=land.rings.some(r=>r.some(p=>Math.abs(p.x-cx)<370&&Math.abs(p.z-cz)<370));
     c.fillStyle=water?'#286983':'#708551';
     c.beginPath();
     for(const ring of land.rings){
@@ -222,7 +232,7 @@ export function buildBlock(world,cx,cz){
     const inset=r.width/2-.4;
     c.save();c.translate(r.a.x,r.a.z);c.rotate(Math.atan2(r.dz,r.dx));
     c.fillStyle=region===36?'#e8bc64':'#dfdcd0';
-    for(const sign of [-1,1])c.fillRect(3,sign*inset-.095,r.len-6,.19);
+    for(const sign of [-1,1])c.fillRect(3,sign*inset-.155,r.len-6,.31);
     if(!r.bridge&&r.len>40){
       const junction=network.nearest(r.a.x-r.dz*7,r.a.z+r.dx*7);
       if(junction&&junction.d<2.5){
@@ -233,7 +243,7 @@ export function buildBlock(world,cx,cz){
     c.restore();
   }
   c.setLineDash([3,5]);
-  stroke(c,local,.22,[22,23,24,25,32,33].includes(region)?'#faba41':'#efece1',r=>r.width>=7&&r.len>8);
+  stroke(c,local,.38,[22,23,24,25,32,33].includes(region)?'#faba41':'#efece1',r=>r.width>=7&&r.len>8);
   c.setLineDash([]);
   const occupied=new Set();
   for(const r of local){
@@ -250,16 +260,15 @@ export function buildBlock(world,cx,cz){
       rails.push([a.x+dx*len/2,4.9,a.z+dz*len/2,len+.8,.3,width+1.5,yaw]);
     }
     if(width<6||r.tunnel)continue;
-    for(let d=8;d<len-5;d+=21){
-      const s=Math.floor((d+r.along)/21)%2?1:-1;
+    for(const s of [-1,1])for(let d=6;d<len-4;d+=18){
       const x=a.x+dx*d-s*dz*(width/2+1.05),z=a.z+dz*d+s*dx*(width/2+1.05);
       const key=Math.floor(x/9)+'/'+Math.floor(z/9);
       if(occupied.has(key))continue;
       const other=network.nearest(x,z);
       if(other&&other.d<other.r.width/2+.6)continue;
       occupied.add(key);
-      if(r.bridge||Math.sin(x*.5+z)<-.1){lamps.push([x,z,yaw]);continue;}
-      const size=7+3*Math.abs(Math.sin(x));
+      if(r.bridge||Math.sin(x*.5+z)<-.52){lamps.push([x,z,yaw]);continue;}
+      const size=7+6*Math.abs(Math.sin(x));
       trees.push([x,z,size,Math.abs(world.f.lat)>53?1:2+(Math.sin(z)>0?1:0)]);
       c.fillStyle='#14212e49';c.beginPath();c.ellipse(x+3,z-1.8,4.8,2.3,-.55,0,Math.PI*2);c.fill();
     }
@@ -267,12 +276,13 @@ export function buildBlock(world,cx,cz){
   architecture(blocks.values(),cx,cz,group,uniforms,region,c,world.f);
   fixtures(group,lamps,rails,trees);
   clockTower(world,group,cx,cz);
-  const tex=new T.CanvasTexture(canvas);tex.anisotropy=8;
+  const tex=new T.CanvasTexture(canvas);tex.anisotropy=world.high?8:2;
   const ground=new T.Mesh(new T.PlaneGeometry(span,span).rotateX(-Math.PI/2),new T.ShaderMaterial({
-    uniforms:{...uniforms,streets:{value:tex}},vertexShader:vert,fragmentShader:asphalt}));
+    uniforms:{...uniforms,...water.uniforms,streets:{value:tex}},vertexShader:vert,fragmentShader:asphalt}));
   ground.position.set(cx,0,cz);group.add(ground);
   world.scene.add(group);
-  return {cx,cz,dispose(){
+  return {cx,cz,draw(renderer,cam,dt){water.render(renderer,cam,dt,ground,nearby);},dispose(){
+    water.dispose();
     group.removeFromParent();tex.dispose();
     group.traverse(m=>{
       if(!m.isMesh)return;
