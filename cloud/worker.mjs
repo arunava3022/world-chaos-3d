@@ -8,7 +8,8 @@ export default {async fetch(req,env){
  const route=url.pathname.slice(5), post=req.method==='POST'
  if(url.origin!==origin||post&&(req.headers.get('Origin')!==origin||req.headers.get('content-type')!=='application/json'))return reply({},403)
  if(!post&&req.method!=='GET')return reply({},405)
- if(+req.headers.get('content-length')>12000)return reply({},413)
+ const flight=route==='flight'
+ if(+req.headers.get('content-length')>(flight?2097152:12000))return reply({},413)
  const headers={Origin:origin,Cookie:req.headers.get('Cookie')||'',Accept:'application/json'}
  const call=(path,body)=>fetch(auth+'/'+path,{headers:body?{...headers,'Content-Type':'application/json'}:headers,method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,redirect:'manual'})
  try{
@@ -21,7 +22,7 @@ export default {async fetch(req,env){
    for(const cookie of upstream.headers.getSetCookie())res.headers.append('Set-Cookie',cookie.replace(/;\s*Domain=[^;]*/ig,'').replace(/;\s*Path=[^;]*/ig,'; Path=/'))
    return res
   }
-  if(!['me','save'].includes(route))return reply({},404)
+  if(!['me','save','flight'].includes(route))return reply({},404)
   const session=await (await call('get-session')).json()
   if(!session?.user?.id)return reply({},401)
   const {id,email}=session.user
@@ -30,8 +31,8 @@ export default {async fetch(req,env){
   const token=(await (await call('token')).json())?.token
   if(!token)return reply({},401)
   const {action,rev,data}=post?await req.json():{action:'read'}
-  if(post&&!['world','settings'].includes(action))return reply({},400)
-  const r=await fetch(api,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({op:action,rev:rev??null,payload:data??null})})
+  if(post && (flight?action!=='flight':!['world','settings'].includes(action)))return reply({},400)
+  const r=await fetch(flight?api.replace('chaos_sync','flight_sync'):api,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({op:action,rev:rev??null,payload:data??null})})
   if(!r.ok){
     const issue=await r.json().catch(()=>({}))
     const code=String(issue.code||'').replace(/[^A-Za-z0-9]/g,'').slice(0,12)
