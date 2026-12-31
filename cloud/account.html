@@ -17,7 +17,10 @@ async function post(route,data){
 }
 $('form').onsubmit=async e=>{e.preventDefault();$('submit').disabled=true;$('msg').textContent='Connecting…'
 try{await post(register?'register':'login',Object.fromEntries(new FormData(e.target)));await profile();if($('profile').hidden)throw Error('Session unavailable. Please sign in again.')}catch(err){$('msg').textContent=err.message}finally{$('submit').disabled=false}}
-async function profile(){const r=await fetch('/api/me');if(!r.ok)return;const player=await r.json();$('email').textContent=player.email;$('profile').hidden=false;$('auth').hidden=true;$('form').reset();$('msg').textContent=''}
+async function profile(){const r=await fetch('/api/me');if(!r.ok)return;const player=await r.json();$('email').textContent=player.email;$('profile').hidden=false;$('auth').hidden=true;$('form').reset();$('msg').textContent='Checking cloud saves…'
+ const check=await fetch('/api/save',{headers:{'X-Player':player.id}})
+ const data=await check.json()
+ $('msg').textContent=check.ok&&Number.isInteger(data.worldRev)?(data.worldRev?'World saved · Revision '+data.worldRev:'Cloud connected · No saved world yet'):'Cloud unavailable · '+(data.error||check.status)}
 $('exit').onclick=async()=>{try{await post('logout',{});location.replace('/')}catch(err){$('msg').textContent=err.message}}
 profile().catch(()=>{})
 </script></html>

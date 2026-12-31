@@ -32,8 +32,12 @@ export default {async fetch(req,env){
   const {action,rev,data}=post?await req.json():{action:'read'}
   if(post&&!['world','settings'].includes(action))return reply({},400)
   const r=await fetch(api,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({op:action,rev:rev??null,payload:data??null})})
-  if(!r.ok){console.warn('Save request failed',r.status,(await r.json()).code);return reply({},502)}
-  const result=await r.json()
+  if(!r.ok){
+    const issue=await r.json().catch(()=>({}))
+    const code=String(issue.code||'').replace(/[^A-Za-z0-9]/g,'').slice(0,12)
+    return reply({error:'Cloud '+r.status+' '+code},502)
+  }
+  const raw=await r.json();const result=Array.isArray(raw)?raw[0]:raw
   return reply(result,result.conflict?409:200)
  }catch{return reply({},503)}
 }}
