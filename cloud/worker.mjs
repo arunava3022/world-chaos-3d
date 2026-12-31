@@ -8,7 +8,7 @@ export default {async fetch(req,env){
  const route=url.pathname.slice(5), post=req.method==='POST'
  if(url.origin!==origin||post&&(req.headers.get('Origin')!==origin||req.headers.get('content-type')!=='application/json'))return reply({},403)
  if(!post&&req.method!=='GET')return reply({},405)
- const flight=route==='flight'
+ const flight=route==='flight'||(route==='save'&&url.searchParams.has('flight'))
  if(+req.headers.get('content-length')>(flight?2097152:12000))return reply({},413)
  const headers={Origin:origin,Cookie:req.headers.get('Cookie')||'',Accept:'application/json'}
  const call=(path,body)=>fetch(auth+'/'+path,{headers:body?{...headers,'Content-Type':'application/json'}:headers,method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,redirect:'manual'})
@@ -32,7 +32,7 @@ export default {async fetch(req,env){
   if(!token)return reply({},401)
   const {action,rev,data}=post?await req.json():{action:'read'}
   if(post && (flight?action!=='flight':!['world','settings'].includes(action)))return reply({},400)
-  const query=()=>fetch(flight?api.replace('chaos_sync','flight_sync'):api,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({op:action,rev:rev??null,payload:data??null})})
+  const query=()=>fetch(api,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({op:flight&&!post?'flight-read':action,rev:rev??null,payload:data??null})})
   let r=await query()
   if(!post&&[403,502,503,504].includes(r.status)){
    await r.body?.cancel()

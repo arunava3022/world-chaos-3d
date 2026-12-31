@@ -20,8 +20,8 @@ try{await post(register?'register':'login',Object.fromEntries(new FormData(e.tar
 async function profile(){const r=await fetch('/api/me');if(!r.ok)return;const player=await r.json();$('email').textContent=player.email;$('profile').hidden=false;$('auth').hidden=true;$('form').reset();$('msg').textContent='Checking cloud saves…'
  const check=await fetch('/api/save',{headers:{'X-Player':player.id}})
  const data=await check.json()
- const f=await fetch('/api/flight',{headers:{'X-Player':player.id}}).then(r=>r.ok?r.json():null).catch(()=>null)
- $('msg').textContent=check.ok&&Number.isInteger(data.worldRev)&&Number.isInteger(f?.flightRev)?(f?.flight?.checkpoint?'Flight saved · Continue from the game menu':data.worldRev?'World saved · Revision '+data.worldRev:'Cloud connected'):check.ok?'Flight sync unavailable · Retry by reloading':'Cloud unavailable · '+(data.error||check.status)}
+ const f=await fetch('/api/save?flight=1',{headers:{'X-Player':player.id}}).then(r=>r.json()).catch(()=>null)
+ $('msg').textContent=check.ok&&Number.isInteger(data.worldRev)&&Number.isInteger(f?.flightRev)?(f?.flight?.checkpoint?'Flight saved · Continue from the game menu':data.worldRev?'World saved · Revision '+data.worldRev:'Cloud connected'):check.ok?'Flight sync unavailable · '+(f?.error||'Retry by reloading'):'Cloud unavailable · '+(data.error||check.status)}
 $('exit').onclick=async()=>{try{await post('logout',{});location.replace('/')}catch(err){$('msg').textContent=err.message}}
 profile().catch(()=>{})
 </script></html>

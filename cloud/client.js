@@ -96,7 +96,7 @@ export async function flights(){
  let hide
  function say(t){message.textContent=t;message.hidden=false;clearTimeout(hide);hide=setTimeout(()=>message.hidden=true,3800)}
  async function request(data){
-  const r=await fetch('/api/flight',{cache:'no-store',headers:{'X-Player':player,'Content-Type':'application/json'},signal:AbortSignal.timeout(18000),...(data?{method:'POST',body:JSON.stringify({action:'flight',rev,data})}:{})})
+  const r=await fetch('/api/save?flight=1',{cache:'no-store',headers:{'X-Player':player,'Content-Type':'application/json'},signal:AbortSignal.timeout(18000),...(data?{method:'POST',body:JSON.stringify({action:'flight',rev,data})}:{})})
   if(r.status===409){blocked=true;throw Error()}
   if(!r.ok)throw Error()
   const result=await r.json()
