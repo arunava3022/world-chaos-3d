@@ -7,6 +7,12 @@ const cloudSync=(()=>{
  const read=k=>{try{return JSON.parse(playerStorage.getItem(k))}catch{return null}}
  const store=(k,v)=>{try{playerStorage.setItem(k,JSON.stringify(v))}catch{}}
  async function request(body){
+  try{return await send(body)}catch(error){
+   if(body)throw error
+   return await send()
+  }
+ }
+ async function send(body){
   const r=await fetch('/api/save',{cache:'no-store',headers:{'X-Player':player},signal:AbortSignal.timeout(8500),...(body?{method:'POST',headers:{'X-Player':player,'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
   if(r.status===409)return {conflict:true}
   if(!r.ok)throw Error()

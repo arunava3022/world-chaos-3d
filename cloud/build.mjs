@@ -5,7 +5,7 @@ for(const name of ['assets','style.css','NOTICE.txt'])copy(name,'web-dist/'+name
 copy(existsSync('docs/collision.png')?'docs/collision.png':'assets/deep-space.webp','web-dist/valley.png')
 const html=read('index.html','utf8')
 write('web-dist/index.html',read('cloud/account.html','utf8').replace('<!--brand-->',()=>html.match(/<h1>[\s\S]*?<\/h1>/)[0]))
-write('web-dist/play.html',html.replace('<button data-action="sound"','<a href="/" class="menu" style="color:white;font:600 14px system-ui;padding:10px;background:#071120b0;border-radius:12px">Account</a><button data-action="sound"'))
+write('web-dist/play.html',html.replace('<button data-action="sound"','<a href="/" class="menu" style="pointer-events:auto;color:white;font:600 14px system-ui;padding:10px;background:#071120b0;border-radius:12px">Account</a><button data-action="sound"'))
 await build({entryPoints:['src/main.js'],bundle:true,outfile:'web-dist/game.js',target:'es2020',minify:true,plugins:[{name:'cloud',setup(b){
  b.onLoad({filter:/src\/(main|history)\.js$/},({path})=>{
   let contents=read(path,'utf8').replaceAll('localStorage.','playerStorage.')
