@@ -21,7 +21,7 @@ async function profile(){const r=await fetch('/api/me');if(!r.ok)return;const pl
  const check=await fetch('/api/save',{headers:{'X-Player':player.id}})
  const data=await check.json()
  const f=await fetch('/api/flight',{headers:{'X-Player':player.id}}).then(r=>r.ok?r.json():null).catch(()=>null)
- $('msg').textContent=check.ok&&Number.isInteger(data.worldRev)?(f?.flight?.checkpoint?'Flight saved · Continue from the game menu':data.worldRev?'World saved · Revision '+data.worldRev:'Cloud connected'):'Cloud unavailable · '+(data.error||check.status)}
+ $('msg').textContent=check.ok&&Number.isInteger(data.worldRev)&&Number.isInteger(f?.flightRev)?(f?.flight?.checkpoint?'Flight saved · Continue from the game menu':data.worldRev?'World saved · Revision '+data.worldRev:'Cloud connected'):check.ok?'Flight sync unavailable · Retry by reloading':'Cloud unavailable · '+(data.error||check.status)}
 $('exit').onclick=async()=>{try{await post('logout',{});location.replace('/')}catch(err){$('msg').textContent=err.message}}
 profile().catch(()=>{})
 </script></html>

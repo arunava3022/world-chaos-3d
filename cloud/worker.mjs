@@ -32,7 +32,13 @@ export default {async fetch(req,env){
   if(!token)return reply({},401)
   const {action,rev,data}=post?await req.json():{action:'read'}
   if(post && (flight?action!=='flight':!['world','settings'].includes(action)))return reply({},400)
-  const r=await fetch(flight?api.replace('chaos_sync','flight_sync'):api,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({op:action,rev:rev??null,payload:data??null})})
+  const query=()=>fetch(flight?api.replace('chaos_sync','flight_sync'):api,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({op:action,rev:rev??null,payload:data??null})})
+  let r=await query()
+  if(!post&&[403,502,503,504].includes(r.status)){
+   await r.body?.cancel()
+   await new Promise(resolve=>setTimeout(resolve,480))
+   r=await query()
+  }
   if(!r.ok){
     const issue=await r.json().catch(()=>({}))
     const code=String(issue.code||'').replace(/[^A-Za-z0-9]/g,'').slice(0,12)
