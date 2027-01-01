@@ -14,7 +14,7 @@ export const air = `
    return c*mix(vec3(1.),vec3(1.07,.718,.552),dusk);
  }
  float shade(){
-   vec2 uv=(p.xz+vec2(320.,1280.))/vec2(1024.,2560.);
+   vec2 uv=(p.xz+vec2(432.,5000.))/vec2(1024.,10000.);
    return 1.-.58*texture2D(shadows,uv).a;
  }
  vec3 fog(vec3 c){
@@ -64,6 +64,9 @@ export const roadFrag =
   air +
   `
  void main(){
+   #ifdef SUMMIT_LOOP
+     if(abs(p.z)>1000. && abs(p.z)<1070. && p.x<6.324)discard;
+   #endif
    float x=coord.x,z=coord.y,ax=abs(x);
    vec3 texel=texture2D(stone,vec2(x,z)*.128).rgb;
    float v=texture2D(stone,vec2(x,z)*.61).r;
@@ -73,8 +76,10 @@ export const roadFrag =
    c*=.84+.2*smoothstep(.05,.52,wear);
    float lines=1.-smoothstep(.054,.054+aa,abs(ax-.14));
    c=mix(c,vec3(1.,.69,.21),lines*(.74+.44*v));
+   if(abs(p.z)>1000.&&abs(p.z)<1060.&&p.x>1.&&p.x<15.)ax=min(ax,4.5);
    c=mix(c,vec3(.99,.98,.89),(1.-smoothstep(.09,.09+aa,abs(ax-5.08)))*(.76+.46*v));
    c=mix(c,texel*vec3(1.11,1.02,.86),smoothstep(5.37,5.64,ax));
+   if(x>12.) c=texel*vec3(.46,.48,.51)+.22*(v-.37);
    c*=shade();
    gl_FragColor=vec4(fog(light(c)),1.);
  }`;

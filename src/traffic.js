@@ -124,3 +124,64 @@ export function traffic(parent, low) {
   const blocked = (car, x, z) => units.some((u) => u.pos && closing(car, u.pos, x, z));
   return { update, units, blocked };
 }
+
+// A stream of approaching vehicles in the other lane of Highway 7.
+// Work in route coordinates so traffic follows every sampled bend. Keep
+// only vehicles around the camera in the instance buffers.
+export function highwayTraffic(parent, w) {
+  const { group, body } = model(6, false);
+  parent.add(group);
+  const paints = [0xe7ce89, 0x536887, 0xeeeeec, 0x88382e, 0x3f4553, 0x508882];
+  const sign = w.start === 'north' ? -1 : 1;
+  const obj = new T.Object3D();
+  const units = Array.from({ length: 24 }, (_, i) => ({
+    z: -4320 + i * 360 + sign * 52,
+    paint: new T.Color(paints[i % 6]),
+  }));
+  let previous = 0;
+  function update() {
+    const time = w.uniforms.elapsed.value;
+    const dt = Math.min(0.18, time - previous);
+    previous = time;
+    let count = 0;
+    for (const u of units) {
+      const z = u.z + sign * dt * 22;
+      if (Math.abs(z) > 4320) {
+        u.z = -4320 * sign;
+        u.pos = null;
+        continue;
+      }
+      if (Math.abs(z - w.car.z) > 540) {
+        u.z = z;
+        u.pos = null;
+        continue;
+      }
+      const r = w.routeAt(z);
+      const s = (z - r.a.z) / r.dz;
+      const dir = sign * Math.sign(r.dz);
+      const next = offset({ x: r.a.x + r.dx * s, z, yaw: Math.atan2(dir * r.dx, -dir * r.dz) }, 0, 2.55);
+      const player = w.mode === 'car' ? w.car : w.parked;
+      const stop =
+        closing(u.pos, player, next.x, next.z, 1.5) ||
+        (w.mode === 'walk' && distance(next, w.car) < 4) ||
+        units.some((v) => u !== v && v.pos && distance(next, v.pos) < 7);
+      if (!stop || !u.pos) {
+        u.pos = next;
+        u.z = z;
+      }
+      if (count >= 6) continue;
+      obj.position.set(u.pos.x, 0.017, u.pos.z);
+      obj.rotation.y = -u.pos.yaw;
+      obj.updateMatrix();
+      body.setColorAt(count, u.paint);
+      for (const m of group.children) m.setMatrixAt(count, obj.matrix);
+      count++;
+    }
+    for (const m of group.children) {
+      m.count = count;
+      m.instanceMatrix.needsUpdate = true;
+    }
+    if (body.instanceColor) body.instanceColor.needsUpdate = true;
+  }
+  return { update, blocked: (car, x, z) => units.some((u) => u.pos && closing(car, u.pos, x, z)) };
+}

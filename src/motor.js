@@ -1,3 +1,4 @@
+import { extendPass, guideNetwork, routeInfo, startPoint } from './highway-map.js';
 import { PASS, circuit, guidedStep } from './pass-map.js';
 import { passScene } from './pass.js';
 import { BAY, bayBlock, hosts } from './bay-map.js';
@@ -93,15 +94,26 @@ function mini(w) {
     c.strokeStyle = major ? '#a9c5d2' : '#72909f';
     c.lineWidth = major ? 8 : 4;
     c.beginPath();
-    for (const { a, b, width } of w.network.roads) {
+    for (const { a, b, width, kind } of w.network.roads) {
       if (
-        width >= 8 !== major ||
+        (width >= 8 && kind !== 'residential') !== major ||
         Math.min(a.x, b.x) > p.x + 210 ||
         Math.max(a.x, b.x) < p.x - 210 ||
         Math.min(a.z, b.z) > p.z + 210 ||
         Math.max(a.z, b.z) < p.z - 210
       )
         continue;
+      c.moveTo(a.x, a.z);
+      c.lineTo(b.x, b.z);
+    }
+    c.stroke();
+  }
+  if (w.through) {
+    c.strokeStyle = '#ffb44d';
+    c.lineWidth = 4;
+    c.beginPath();
+    for (const { a, b } of w.through.roads) {
+      if (Math.abs(a.z - p.z) > 350) continue;
       c.moveTo(a.x, a.z);
       c.lineTo(b.x, b.z);
     }
@@ -208,7 +220,10 @@ export function motor(renderer, settings, openMap, soundOption) {
     panel = el('cockpit'),
     selector = el('streetPlace');
   selector.add(new Option('⌕  Search world…', 'search'));
+  const starts = { highway: 'Highway 7', north: 'Northgate', south: 'Sunvale' };
+  selector.add(new Option('Highway 7', 'highway'));
   selector.add(new Option('Silverpine Pass', PASS));
+  for (const key of ['north', 'south']) selector.add(new Option(starts[key], key));
   selector.add(new Option('Solara Bay', BAY));
   for (const i of [...streetStops].sort((a, b) => stops[a][0].localeCompare(stops[b][0])))
     selector.add(new Option(stops[i][0], i));
@@ -225,6 +240,8 @@ export function motor(renderer, settings, openMap, soundOption) {
     el('streetLight').textContent = dusk ? 'Daylight' : 'Sunset';
   }
   async function go(index, point, label = 'Map location') {
+    const start = Object.hasOwn(starts, index) ? index : null;
+    if (start) index = PASS;
     selector.options[0].textContent = label;
     const pass = index === PASS;
     roaming.detach();
@@ -233,7 +250,7 @@ export function motor(renderer, settings, openMap, soundOption) {
     const bay = index === BAY;
     const [, lon, lat] = pass ? ['Silverpine Pass', 0, 0] : bay ? ['Solara Bay', 0, 0] : stops[index],
       f = frame(...(point || [lon, lat]));
-    selector.value = point ? 'here' : String(index);
+    selector.value = point ? 'here' : start || String(index);
     selector.options[0].hidden = !point;
     paused = false;
     look = 0;
@@ -247,6 +264,7 @@ export function motor(renderer, settings, openMap, soundOption) {
     const local = (w = {
       f,
       region: index,
+      start,
       controller: new AbortController(),
       scene: new T.Scene(),
       cam: new T.PerspectiveCamera(71, 1, 0.09, 23500),
@@ -275,11 +293,13 @@ export function motor(renderer, settings, openMap, soundOption) {
     if (pass) {
       dusk = false;
       light();
-      w.blocks.set('pass', circuit());
+      const block = extendPass(circuit());
+      w.blocks.set('pass', block);
+      w.through = streetIndex([{ roads: block.through }]);
       w.network = streetIndex(w.blocks.values());
       w.pass = passScene(w, photo);
       w.patch = w.pass;
-      w.car = w.network.spawn(0, 0, 0, false);
+      w.car = startPoint(w.network, start);
       roaming.attach(w, model);
       notice('');
       return;
@@ -351,7 +371,9 @@ export function motor(renderer, settings, openMap, soundOption) {
     savedView = params.get('camera') === 'cockpit' ? 0 : 1;
     camera(savedView);
     const i = streetStops.find((i) => stops[i][0].toLowerCase() === place?.toLowerCase());
-    return go(i ?? (place === 'bay' ? BAY : PASS));
+    return go(
+      i ?? (place === 'bay' ? BAY : !place ? 'highway' : Object.hasOwn(starts, place) ? place : PASS),
+    );
   }
   function destinations() {
     if (w?.car && !paused) pause();
@@ -366,6 +388,14 @@ export function motor(renderer, settings, openMap, soundOption) {
     el('assist').textContent = assist ? 'Bend assist on' : 'Bend assist off';
   }
   el('assist').onclick = assistance;
+  el('factory').onclick = () => {
+    model.repaint(0xd53a18);
+    try {
+      localStorage.removeItem('world-chaos/paint');
+    } catch {}
+    w.idle = false;
+    roaming.close();
+  };
   function reset() {
     if (!w?.car) return;
     roaming.reset();
@@ -398,9 +428,10 @@ export function motor(renderer, settings, openMap, soundOption) {
   }
   selector.onchange = () => {
     if (selector.value === 'search') {
-      selector.value = selector.options[0].hidden ? String(w.region) : 'here';
+      selector.value = selector.options[0].hidden ? w.start || String(w.region) : 'here';
       destinations();
-    } else if (selector.value !== 'here') go(+selector.value);
+    } else if (selector.value !== 'here')
+      go(Object.hasOwn(starts, selector.value) ? selector.value : +selector.value);
     selector.blur();
   };
   el('backStreet').onclick = destinations;
@@ -518,8 +549,9 @@ export function motor(renderer, settings, openMap, soundOption) {
       };
       if (w.mode === 'car') {
         manual = input.turn ? 1.2 : Math.max(0, manual - dt);
-        if (w.pass && assist && !manual && Math.abs(car.speed) > 0.25) guidedStep(car, w.network, dt);
-        moveCar(car, w.network, input, dt, w.bay?.blocked);
+        if (w.pass && assist && !manual && Math.abs(car.speed) > 0.25)
+          guidedStep(car, guideNetwork(car, w), dt);
+        moveCar(car, w.network, input, dt, w.bay?.blocked ?? w.pass?.blocked);
       } else moveFree(car, w, input, dt);
       if (hold == null) look *= Math.exp(-5 * dt);
       w.uniforms.elapsed.value += dt;
@@ -625,7 +657,9 @@ export function motor(renderer, settings, openMap, soundOption) {
     const [lon, lat] = w.f.coords(car.x * 0.001, car.z * 0.001);
     el('streetCoord').textContent =
       w.pass || w.bay
-        ? (w.pass ? 'SILVERPINE  /  ' : 'SOLARA BAY  /  ') + (dusk ? 'SUNSET' : 'DAYLIGHT')
+        ? w.pass
+          ? routeInfo(car, w)
+          : 'SOLARA BAY  /  ' + (dusk ? 'SUNSET' : 'DAYLIGHT')
         : lat.toFixed(4) + '°  ' + lon.toFixed(4) + '°';
     if (!paused)
       notice(
@@ -645,7 +679,11 @@ export function motor(renderer, settings, openMap, soundOption) {
     go,
     travel,
     reload() {
-      return go(w.region, selector.value === 'here' ? [w.f.lon, w.f.lat] : null, selector.options[0].text);
+      return go(
+        w.start || w.region,
+        selector.value === 'here' ? [w.f.lon, w.f.lat] : null,
+        selector.options[0].text,
+      );
     },
     resume() {
       if (paused) pause();

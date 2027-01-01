@@ -280,10 +280,14 @@ export function locals() {
         npc.ok = !!npc.base;
         return;
       }
-      if (w.pass) {
+      if (w.pass && road.r.kind === 'trunk') {
+        npc.ok = false;
+        return;
+      }
+      if (w.pass && road.r.kind === 'primary') {
         const stretch = w.network.nearest(center.x, center.z).r;
         const dir = Math.cos(yaw - p.yaw) < 0 ? -1 : 1;
-        const circuit = w.network.roads;
+        const circuit = w.blocks.get('pass').loop;
         const near = circuit.indexOf(stretch);
         const r = circuit[(near + dir * [1, 2, 3, 5, 6, 9, 12, 16][i] + circuit.length) % circuit.length];
         npc.base = offset(
@@ -294,7 +298,7 @@ export function locals() {
         npc.ok = true;
         return;
       }
-      const edge = (road.r.width * 0.5 + 0.28) * side * (i % 3 === 2 ? -1 : 1);
+      const edge = (road.r.width * 0.5 + (w.pass ? 2.35 : 0.28)) * side * (i % 3 === 2 ? -1 : 1);
       const base = offset(center, [6, 11, 13, 22, 38, 54, 69, 89][i], edge);
       npc.base = base;
       npc.ok = w.terrain.walkable(base);
@@ -337,7 +341,7 @@ export function locals() {
         body.visible = false;
         return;
       }
-      body.position.set(point.x, 0, point.z);
+      body.position.set(point.x, w.pass && Math.abs(point.z) > 4000 ? 0.05 : 0, point.z);
       body.scale.y = 1 + 0.052 * Math.sin(i * 31) + 0.005 * Math.sin(time * 2.26 + i);
       body.rotation.y = -(host ? heading(point, p) : base.yaw + (Math.cos(time * 0.235 + i) < 0 ? pi : 0));
       const stride = host ? 0 : Math.sin(time * 6 + i) * 0.43;

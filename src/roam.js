@@ -56,11 +56,11 @@ export function terrain(w) {
     }
   }
   const loaded = ({ x, z }) =>
-    (!w.pass || (x >= -285 && x <= 630 && Math.abs(z) <= 1250)) &&
+    (!w.pass || (x >= -550 && x <= 630 && Math.abs(z) <= 4850)) &&
     tiles.some((t) => x >= t.ox && x < t.ox + t.scale && z >= t.oz && z < t.oz + t.scale);
   const wet = ({ x, z }) => lakes.some((l) => contains(l, x, z));
   function ceiling({ x, z }) {
-    if (w.pass) return w.pass.ceiling({ x, z });
+    if (w.pass && Math.abs(z)<3950) return w.pass.ceiling({ x, z });
     let h = 0;
     const cell = walls.get(Math.floor(x / 40) + 65536 * Math.floor(z / 40));
     if (cell) for (const b of cell) if (b.high > h && contains(b, x, z)) h = b.high;
@@ -82,7 +82,7 @@ export function terrain(w) {
     const { x, z } = p,
       r = w.network.nearest(x, z);
     if (r && r.d < r.r.width / 2 + 0.52) return true;
-    if (w.pass || wet(p)) return false;
+    if ((w.pass && Math.abs(z)<3990) || wet(p)) return false;
     return !walls.get(Math.floor(x / 40) + 65536 * Math.floor(z / 40))?.some((b) => contains(b, x, z));
   }
   // Prefer a nearby launch point with open water straight ahead. A course

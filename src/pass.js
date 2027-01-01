@@ -1,3 +1,6 @@
+import { highwayScene } from './highway.js';
+import { highwayTraffic } from './traffic.js';
+import { highwayX, routeSegment } from './highway-map.js';
 import { planar } from './planar.js';
 import * as T from 'three';
 import { line, bank, farBank, wall, cascades } from './pass-map.js';
@@ -85,7 +88,11 @@ function foliage() {
   return spruce;
 }
 const rim = (z) => 32 * wall(z) + 4 + noise(z / 25, 3) * 4;
+const taper = (z) => 1 - T.MathUtils.smoothstep(Math.abs(z), 875, 1000);
 function flank(q, z) {
+  return taper(z) * shelf(q, z);
+}
+function shelf(q, z) {
   return (
     -0.36 +
     Math.min(1, q / 0.16) * rim(z) +
@@ -155,7 +162,8 @@ function passEnvironment(group, u, world, block, ctx) {
       return [
         x,
         -7 +
-          Math.min(1, t * 3.65) *
+          (Math.abs(z) < 1110 ? 1 : T.MathUtils.smoothstep(Math.abs(x - highwayX(z)), 142, 415)) *
+            Math.min(1, t * 3.65) *
             Math.max(0, 83 + (h - 0.59) * 342) *
             (0.65 + 0.47 * noise(x * 0.002, z * 0.002)),
         z,
@@ -183,19 +191,21 @@ function passEnvironment(group, u, world, block, ctx) {
     (s, t) => {
       const z = t * 2000 - 1000,
         x = mix(line(z) + 6.35, 353.65 - 0.42 * line(z), s);
-      return [x, Math.sin(Math.PI * s) ** 1.16 * (23 + 38 * ridges(x * 0.012, z * 0.009)), z];
+      return [x, taper(z) * Math.sin(Math.PI * s) ** 1.16 * (23 + 38 * ridges(x * 0.012, z * 0.009)), z];
     },
     stone,
   );
   // Mountain floor, distant banks and turnarounds. Keep the driveable
   // surface level so tyres and on-foot characters both meet the ground.
-  for (const [x, z, w, d] of [
-    [183, -1149, 1250, 298],
-    [183, 1149, 1250, 298],
-    [565, 0, 450, 2000],
-  ]) {
-    add(1, 1, (s, t) => [x + (s - 0.5) * w, -0.09, z + (t - 0.5) * d], stone);
-  }
+  add(
+    1,
+    400,
+    (s, t) => {
+      const z = t * 2000 - 1000;
+      return [mix(line(z) + 5, 1700, s), -0.12, z];
+    },
+    stone,
+  );
   add(
     2,
     400,
@@ -214,7 +224,16 @@ function passEnvironment(group, u, world, block, ctx) {
     },
     stone,
   );
-  const road = block.roads;
+  add(
+    1,
+    400,
+    (s, t) => {
+      const z = t * 2000 - 1000;
+      return [mix(-1700, farBank(z), s), -0.135, z];
+    },
+    stone,
+  );
+  const road = block.loop;
   add(
     1,
     road.length,
@@ -230,7 +249,7 @@ function passEnvironment(group, u, world, block, ctx) {
         j === road.length ? block.length : r.along,
       ];
     },
-    mat(roadFrag),
+    mat(roadFrag, { defines: { SUMMIT_LOOP: 1 } }),
   );
   const river = add(
     2,
@@ -275,10 +294,11 @@ function passEnvironment(group, u, world, block, ctx) {
       mesh.setColorAt(i, new T.Color(tint));
     }
     group.add(mesh);
+    return mesh;
   }
   function tree(x, y, z, h, id) {
     if (!low || id % 2 === 0) trees.push({ x, y, z, h, id });
-    if (y > 3) return;
+    if (y > 3 || Math.abs(z) > 4850) return;
     ctx.save();
     ctx.translate(x, z);
     ctx.rotate(0.93);
@@ -300,7 +320,7 @@ function passEnvironment(group, u, world, block, ctx) {
     } else if (i % 3 === 1) {
       const s = 0.007 + span ** 3 * 0.31;
       const x = mix(line(z) + 6.35, 353.65 - 0.42 * line(z), s);
-      const y = Math.sin(Math.PI * s) ** 1.16 * (23 + 38 * ridges(x * 0.012, z * 0.009));
+      const y = taper(z) * Math.sin(Math.PI * s) ** 1.16 * (23 + 38 * ridges(x * 0.012, z * 0.009));
       tree(x, y - 0.65, z, h, i);
     } else {
       tree(368 - line(z) * 0.42 + 86 * span ** 2, -0.24, z, h, i);
@@ -337,7 +357,7 @@ function passEnvironment(group, u, world, block, ctx) {
         place(posts, px, 0.31, pz, 0.162, 0.644, 0.141, -yaw, 0x60636b);
         place(markers, px, 0.561, pz, 0.15, 0.12, 0.098, -yaw, 0xffb441);
       }
-    } else if (i % 3 === 0) {
+    } else if (i % 3 === 0 && (x > 16 || Math.abs(z) > 1070)) {
       for (const side of [-6, 6]) {
         place(posts, x + r.dz * side, 0.4, z - r.dx * side, 0.16, 0.81, 0.16, -yaw, 0xd2d4d9);
         place(markers, x + r.dz * side, 0.67, z - r.dx * side, 0.19, 0.134, 0.172, -yaw, 0xff7c24);
@@ -356,6 +376,22 @@ function passEnvironment(group, u, world, block, ctx) {
   );
   instances([...rails, ...posts], new T.BoxGeometry(), new T.MeshLambertMaterial());
   instances(markers, new T.BoxGeometry(), new T.MeshBasicMaterial());
+  const extension = highwayScene({
+    group,
+    u,
+    block,
+    ctx,
+    meshGrid,
+    stone,
+    mat,
+    place,
+    instances,
+    tree,
+    hash,
+    noise,
+    ridges,
+    low,
+  });
   const treeMat = new T.ShaderMaterial({
     uniforms: { ...u, atlas: { value: foliage() } },
     side: T.DoubleSide,
@@ -388,6 +424,7 @@ function passEnvironment(group, u, world, block, ctx) {
     vp = new T.Matrix4(),
     sphere = new T.Sphere(new T.Vector3(), 19);
   function cull(cam) {
+    extension.cull(cam);
     cam.updateMatrixWorld();
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     pine.count = 0;
@@ -406,7 +443,7 @@ function passEnvironment(group, u, world, block, ctx) {
     }
     pine.instanceMatrix.needsUpdate = true;
   }
-  return { river, cull };
+  return { river, cull, extension };
 }
 
 // Integrate a moving, bounded mist volume where each waterfall breaks.
@@ -451,10 +488,10 @@ export function passScene(w, photo) {
   streetSky(w);
   const group = new T.Group(),
     block = w.blocks.get('pass');
-  const can = Object.assign(document.createElement('canvas'), { width: 1024, height: 2048 }),
+  const can = Object.assign(document.createElement('canvas'), { width: 1024, height: 4000 }),
     ctx = can.getContext('2d');
-  ctx.scale(1, 0.8);
-  ctx.translate(320, 1280);
+  ctx.scale(1, 0.4);
+  ctx.translate(432, 5000);
   const shadows = new T.CanvasTexture(can);
   shadows.flipY = false;
   const water = planar(w, -0.105);
@@ -464,9 +501,9 @@ export function passScene(w, photo) {
     shadows: { value: shadows },
     ...water.uniforms,
   };
-  const { river, cull } = passEnvironment(group, u, w, block, ctx);
+  const { river, cull, extension } = passEnvironment(group, u, w, block, ctx);
   ctx.resetTransform();
-  const blur = Object.assign(document.createElement('canvas'), { width: 1024, height: 2048 });
+  const blur = Object.assign(document.createElement('canvas'), { width: 1024, height: 4000 });
   const brush = blur.getContext('2d');
   brush.filter = 'blur(1.3px)';
   brush.drawImage(can, 0, 0);
@@ -474,11 +511,15 @@ export function passScene(w, photo) {
   shadows.needsUpdate = true;
   waterfallSpray(group, u, w.low);
   w.scene.add(group);
+  w.routeAt = (z) => routeSegment(block, z);
+  const flow = highwayTraffic(group, w);
   function draw(renderer, cam, dt) {
+    flow.update();
     cull(cam);
-    water.render(renderer, cam, dt, river, cam.position.x < 160);
+    water.render(renderer, cam, dt, river, cam.position.x < 160 && Math.abs(cam.position.z) < 1100);
   }
   function dispose() {
+    extension.dispose();
     water.dispose();
     shadows.dispose();
     group.removeFromParent();
@@ -493,7 +534,7 @@ export function passScene(w, photo) {
     const q = farBank(z) - x;
     if (q > 0) return Math.max(0, flank(q, z));
     const s = clamp((x - line(z) - 6.35) / (347.3 - 1.42 * line(z)), 0, 1);
-    return Math.sin(Math.PI * s) ** 1.16 * (23 + 38 * ridges(x * 0.012, z * 0.009));
+    return taper(z) * Math.sin(Math.PI * s) ** 1.16 * (23 + 38 * ridges(x * 0.012, z * 0.009));
   }
-  return { draw, dispose, ceiling };
+  return { draw, dispose, ceiling, blocked: flow.blocked };
 }

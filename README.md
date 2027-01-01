@@ -1,6 +1,6 @@
 # World Drive
 
-Drive a 5.17 km mountain circuit, explore a fictional beachfront city, or choose mapped streets around the world. The game starts directly in the car.
+Drive Highway 7 between two mountain cities, take the 5.17 km summit loop, explore a fictional beachfront city, or choose mapped streets around the world. The game starts directly in the car.
 
 ## Play
 
@@ -8,13 +8,14 @@ Download [World-Drive.html](World-Drive.html) with GitHub’s **Download raw fil
 
 ### Pick a drive
 
-- **Silverpine Pass** starts on Cascade Road. Hold W or Gas and bend assist will follow the circuit. Use A or D to take over steering. The pass has three waterfalls, a river, forested hillsides and a crowd that responds to your horn.
+- **Highway 7** starts south of the pass, heading toward Northgate. Hold W or Gas to follow the gold line. The 8.2 km road between Northgate and Sunvale stays on land and connects to both street grids. Choose either city to start on its main avenue facing the other city. These two cities and the pass share one fictional map. Select ••• and **GT · Factory red** to restore the coupe's red paint.
+- **Silverpine Pass** starts on Cascade Road. Steer at the overhead signs to join the summit loop. Use A or D to take over steering. The pass has three waterfalls, a river, forested hillsides and a crowd that responds to your horn.
 - **Solara Bay** has a beachfront, a pier, two parks, traffic and eight activities. Four local challenges unlock car paint. Use the ••• menu to switch between wet and dry asphalt.
 - **World Drive** opens destination search and the graphics settings. Choose any of 33 bundled mapped areas from the place selector, or type a city, decimal latitude and longitude, or a full map URL. Search runs locally against Natural Earth city names and bundled stops. Place names can have multiple matches. Coordinates are limited to 85° north or south.
 
 Roads outside starter areas stream from OpenStreetMap via VersaTiles as you drive. The provider receives tile coordinates. A connection and road coverage are necessary for these areas. City search takes you to a nearby available road. Separate landmasses and disconnected road systems require changing destinations. Street geometry, river locations and building footprints use mapped data where available. Widths, facades, vegetation and vehicles are illustrative. Driveable surfaces are locally level. The two fictional environments have their own scenery. The game is unsuitable for navigation.
 
-Use `?place=bay`, `?place=London` or `?camera=cockpit` for alternative starts.
+Use `?place=north`, `?place=south`, `?place=pass`, `?place=bay`, `?place=London` or `?camera=cockpit` for alternative starts.
 
 ### Controls
 
@@ -33,7 +34,7 @@ Use `?place=bay`, `?place=London` or `?camera=cockpit` for alternative starts.
 | Talk or browse activities | F / M |
 | Hide driving controls | H |
 
-Click, tap or press a key to enable sound. Mobile controls support multi-touch. Best times and the latest paint finish are stored locally. Aircraft and boats operate within loaded areas. Water launches require enough open water. People and street props are decorative. Traffic in Solara Bay uses simplified collisions.
+Click, tap or press a key to enable sound. Mobile controls support multi-touch. Best times and the latest paint finish are stored locally. Aircraft and boats operate within loaded areas. Water launches require enough open water. People and street props are decorative. Traffic on Highway 7 and in Solara Bay uses simplified collisions.
 
 ### Rendering
 
