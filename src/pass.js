@@ -1,3 +1,5 @@
+import { groundIndex, smooth } from './woodland-map.js';
+import { woodland } from './woodland.js';
 import { cityPeople } from './city-people.js';
 import { highwayScene } from './highway.js';
 import { highwayTraffic } from './traffic.js';
@@ -135,17 +137,22 @@ function passEnvironment(group, u, world, block, ctx) {
     });
   }
   const stone = mat(terrainFrag);
+  const ground = groundIndex();
+  const track = (mesh) => {
+    if (mesh.material === stone) ground.add(mesh.geometry);
+    group.add(mesh);
+  };
   const add = (nx, nz, sample, material) => {
     // Segment long slopes so the camera can cull terrain behind the car.
     if (nx > 10 && nz >= 200) {
       for (let j = 0; j < nz; j += 70) {
         const rows = Math.min(nz - j, 70);
-        group.add(meshGrid(nx, rows, (s, t, i, k) => sample(s, (k + j) / nz, i, k + j), material));
+        track(meshGrid(nx, rows, (s, t, i, k) => sample(s, (k + j) / nz, i, k + j), material));
       }
       return;
     }
     const mesh = meshGrid(nx, nz, sample, material);
-    group.add(mesh);
+    track(mesh);
     return mesh;
   };
   // Layered relief, with tessellation concentrated near the banks.
@@ -165,7 +172,11 @@ function passEnvironment(group, u, world, block, ctx) {
         -7 +
           (Math.abs(z) < 1110 ? 1 : T.MathUtils.smoothstep(Math.abs(x - highwayX(z)), 142, 415)) *
             Math.min(1, t * 3.65) *
-            Math.max(0, 83 + (h - 0.59) * 342) *
+            mix(
+              Math.max(0, 83 + (h - 0.59) * 342),
+              100 + 155 * noise(x * 0.003, z * 0.003) + 31 * h,
+              Math.max(smooth(z, 340, 1380), smooth(x, 350, 970) * (1 - smooth(-z, 290, 960))),
+            ) *
             (0.65 + 0.47 * noise(x * 0.002, z * 0.002)),
         z,
       ];
@@ -298,8 +309,10 @@ function passEnvironment(group, u, world, block, ctx) {
     return mesh;
   }
   function tree(x, y, z, h, id) {
-    if (!low || id % 2 === 0) trees.push({ x, y, z, h, id });
-    if (y > 3 || Math.abs(z) > 4850) return;
+    const city = Math.abs(z) > 3960;
+    if (!city) y = ground.height(x, z);
+    trees.push({ x, y, z, h, id });
+    if (Math.abs(z) > 4850) return;
     ctx.save();
     ctx.translate(x, z);
     ctx.rotate(0.93);
@@ -383,6 +396,7 @@ function passEnvironment(group, u, world, block, ctx) {
     block,
     ctx,
     meshGrid,
+    ground,
     stone,
     mat,
     place,
@@ -393,58 +407,25 @@ function passEnvironment(group, u, world, block, ctx) {
     ridges,
     low,
   });
-  const treeMat = new T.ShaderMaterial({
-    uniforms: { ...u, atlas: { value: foliage() } },
-    side: T.DoubleSide,
-    vertexShader: `
- varying vec3 p,n;
- varying vec2 coord;
- void main(){
-   vec3 a=instanceMatrix[3].xyz;
-   vec3 right=vec3(viewMatrix[0].x,0.,viewMatrix[2].x);
-   p=a+position.x*right*instanceMatrix[0].x+vec3(0.,position.y*instanceMatrix[1].y,0.);
-   coord=vec2((uv.x+instanceMatrix[2].z)*.25,uv.y);
-   n=vec3(instanceMatrix[0].x);
-   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
- }`,
-    fragmentShader:
-      air +
-      `
- uniform sampler2D atlas;
- void main(){
-  vec4 v=texture2D(atlas,coord);
-  if(v.a<.45)discard;
-  vec3 c=v.rgb*(.84+coord.y*.52+.19*fract(n.x));
-  gl_FragColor=vec4(fog(light(c)),1.);
- }`,
+  const forest = woodland({
+    group,
+    u,
+    ctx,
+    ground,
+    tree,
+    trees,
+    spruce: foliage(),
+    hash,
+    noise,
+    low,
+    place,
+    instances,
   });
-  const pine = new T.InstancedMesh(new T.PlaneGeometry(1, 1).translate(0, 0.5, 0), treeMat, trees.length);
-  pine.frustumCulled = false;
-  group.add(pine);
-  const frustum = new T.Frustum(),
-    vp = new T.Matrix4(),
-    sphere = new T.Sphere(new T.Vector3(), 19);
   function cull(cam) {
     extension.cull(cam);
-    cam.updateMatrixWorld();
-    frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    pine.count = 0;
-    for (const { x, y, z, h, id } of trees) {
-      sphere.center.set(x, y + 6, z);
-      if (
-        sphere.center.distanceToSquared(cam.position) > (low ? 85000 : 310000) ||
-        !frustum.intersectsSphere(sphere)
-      )
-        continue;
-      object.position.set(x, y, z);
-      object.scale.set(h * 0.83, h, id % 4);
-      object.rotation.set(0, 0, 0);
-      object.updateMatrix();
-      pine.setMatrixAt(pine.count++, object.matrix);
-    }
-    pine.instanceMatrix.needsUpdate = true;
+    forest.update(cam, world);
   }
-  return { river, cull, extension };
+  return { river, cull, extension, ground, forest };
 }
 
 // Integrate a moving, bounded mist volume where each waterfall breaks.
@@ -502,7 +483,7 @@ export function passScene(w, photo) {
     shadows: { value: shadows },
     ...water.uniforms,
   };
-  const { river, cull, extension } = passEnvironment(group, u, w, block, ctx);
+  const { river, cull, extension, ground, forest } = passEnvironment(group, u, w, block, ctx);
   ctx.resetTransform();
   const blur = Object.assign(document.createElement('canvas'), { width: 1024, height: 4000 });
   const brush = blur.getContext('2d');
@@ -523,6 +504,7 @@ export function passScene(w, photo) {
     water.render(renderer, cam, dt, river, cam.position.x < 160 && Math.abs(cam.position.z) < 1100);
   }
   function dispose() {
+    forest.dispose();
     extension.dispose();
     water.dispose();
     shadows.dispose();
@@ -534,11 +516,7 @@ export function passScene(w, photo) {
     });
   }
   function ceiling({ x, z }) {
-    if (Math.abs(z) > 1000) return 0;
-    const q = farBank(z) - x;
-    if (q > 0) return Math.max(0, flank(q, z));
-    const s = clamp((x - line(z) - 6.35) / (347.3 - 1.42 * line(z)), 0, 1);
-    return taper(z) * Math.sin(Math.PI * s) ** 1.16 * (23 + 38 * ridges(x * 0.012, z * 0.009));
+    return Math.max(0, ground.height(x, z));
   }
-  return { draw, dispose, ceiling, people, blocked: flow.blocked };
+  return { ground, forest, draw, dispose, ceiling, people, blocked: flow.blocked };
 }

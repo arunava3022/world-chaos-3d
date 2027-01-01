@@ -1,3 +1,4 @@
+import { trailStart, trailZ, benches } from './woodland-map.js';
 import { radar } from './city-ui.js';
 import { extendPass, guideNetwork, routeInfo, startPoint } from './highway-map.js';
 import { PASS, circuit, guidedStep } from './pass-map.js';
@@ -136,6 +137,22 @@ function mini(w) {
       c.stroke();
     }
   }
+  if (w.pass && Math.abs(p.z - 3050) < 530) {
+    c.beginPath();
+    c.moveTo(-85, trailZ(-85));
+    for (let x = -84; x <= 228; x += 2) c.lineTo(x, trailZ(x));
+    c.strokeStyle = '#8bead0';
+    c.lineWidth = 3.2 / zoom;
+    c.setLineDash([6 / zoom, 6 / zoom]);
+    c.stroke();
+    c.setLineDash([]);
+    for (const b of benches) {
+      c.beginPath();
+      c.arc(b.x, b.z, 5 / zoom, 0, 2 * Math.PI);
+      c.fillStyle = '#fff0bf';
+      c.fill();
+    }
+  }
   if (w.pass) radar(w, c, zoom);
   if (w.job) {
     const t = w.job.points[w.job.step];
@@ -222,10 +239,10 @@ export function motor(renderer, settings, openMap, soundOption) {
     panel = el('cockpit'),
     selector = el('streetPlace');
   selector.add(new Option('⌕  Search world…', 'search'));
-  const starts = { highway: 'Highway 7', north: 'Northgate', south: 'Sunvale' };
+  const starts = { fernwood: 'Fernwood Trail', highway: 'Highway 7', north: 'Northgate', south: 'Sunvale' };
   selector.add(new Option('Highway 7', 'highway'));
   selector.add(new Option('Silverpine Pass', PASS));
-  for (const key of ['north', 'south']) selector.add(new Option(starts[key], key));
+  for (const key of ['fernwood', 'north', 'south']) selector.add(new Option(starts[key], key));
   selector.add(new Option('Solara Bay', BAY));
   for (const i of [...streetStops].sort((a, b) => stops[a][0].localeCompare(stops[b][0])))
     selector.add(new Option(stops[i][0], i));
@@ -303,6 +320,10 @@ export function motor(renderer, settings, openMap, soundOption) {
       w.patch = w.pass;
       w.car = startPoint(w.network, start);
       roaming.attach(w, model);
+      if (start === 'fernwood') {
+        roaming.keydown('Digit2');
+        Object.assign(w.car, trailStart);
+      }
       notice('');
       return;
     }
@@ -563,6 +584,12 @@ export function motor(renderer, settings, openMap, soundOption) {
       if (hold == null) look *= Math.exp(-5 * dt);
       w.uniforms.elapsed.value += dt;
     }
+    if (w.pass && w.mode === 'walk') {
+      car.y = Math.abs(car.z) < 3990 ? w.pass.ground.height(car.x, car.z) : 0;
+      const eye = car.seated === 'bench' ? 1.24 : car.seated ? 0.82 : 1.66;
+      car.eye = (car.eye ?? 1.66) + (eye - (car.eye ?? 1.66)) * (1 - Math.exp(-12 * dt));
+      if (Math.abs(eye - car.eye) > 0.006) w.idle = false;
+    }
     // The water shader can idle at 12 Hz. Respond immediately to a pedal,
     // steering, look input, a camera change or a drawing-buffer resize.
     const canvas = renderer.domElement;
@@ -598,7 +625,7 @@ export function motor(renderer, settings, openMap, soundOption) {
         const scale = cam.aspect < 0.85 ? 1.42 : 1;
         cam.position.set(
           car.x - Math.sin(yaw) * back * scale,
-          walk ? 1.66 : fly ? car.y + 10 * scale : 3.9,
+          walk ? car.y + (car.eye ?? 1.66) : fly ? car.y + 10 * scale : 3.9,
           car.z + Math.cos(yaw) * back * scale,
         );
         cam.rotation.set(walk ? -0.09 : fly ? -0.277 : -0.227, -yaw, fly ? -car.steer * 0.083 : 0, 'YXZ');
@@ -654,18 +681,25 @@ export function motor(renderer, settings, openMap, soundOption) {
               ? 'R'
               : 'D';
     const near = w.network.nearest(car.x, car.z);
+    const onTrail = w.pass && w.mode === 'walk' && car.z > 2900 && car.z < 3200;
     el('streetName').textContent =
       w.mode === 'plane'
         ? 'Flight · ' + Math.round(car.y) + ' m'
         : w.mode === 'boat'
           ? 'On the water'
-          : near?.r.name ||
-            (w.pass ? 'Silverpine Pass' : w.bay ? 'Solara Bay' : selector.selectedOptions[0].text);
+          : onTrail
+            ? 'Fernwood Trail'
+            : near?.r.name ||
+              (w.pass ? 'Silverpine Pass' : w.bay ? 'Solara Bay' : selector.selectedOptions[0].text);
     const [lon, lat] = w.f.coords(car.x * 0.001, car.z * 0.001);
     el('streetCoord').textContent =
       w.pass || w.bay
         ? w.pass
-          ? routeInfo(car, w)
+          ? onTrail
+            ? car.seated
+              ? 'RESTING  /  W TO STAND'
+              : 'WOODLAND  /  ON FOOT'
+            : routeInfo(car, w)
           : 'SOLARA BAY  /  ' + (dusk ? 'SUNSET' : 'DAYLIGHT')
         : lat.toFixed(4) + '°  ' + lon.toFixed(4) + '°';
     if (!paused)

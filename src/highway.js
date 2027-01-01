@@ -1,3 +1,4 @@
+import { greenRelief, trailZ } from './woodland-map.js';
 import { venues } from './city-life.js';
 import { shopFront } from './city-scene.js';
 import * as T from 'three';
@@ -49,6 +50,7 @@ export function highwayScene({
   block,
   ctx,
   meshGrid,
+  ground,
   stone,
   mat,
   place,
@@ -147,6 +149,10 @@ export function highwayScene({
     const height = (x, d) => {
       const edge = Math.abs(x - highwayX(d));
       const fade = smooth(d, x > 0 ? 1200 : 1010, x > 0 ? 1420 : 1160) * (1 - smooth(d, 3520, 3940));
+      if (side > 0) {
+        const townFade = 1 - smooth(d, 3510, 3940) * (1 - smooth(Math.abs(x), 375, 610));
+        return -0.09 + smooth(d, 1220, 1740) * townFade * greenRelief(x, d, noise);
+      }
       return (
         -0.09 +
         fade * smooth(edge, 9, 126) * (8 + 48 * noise(x * 0.008, d * 0.007)) +
@@ -166,6 +172,7 @@ export function highwayScene({
         },
         stone,
       );
+      if (k < 6) ground.add(relief.geometry);
       group.add(relief);
     }
     const ribbon = meshGrid(
@@ -205,6 +212,7 @@ export function highwayScene({
         q = hash(i, 52),
         dir = hash(71, i) < 0.5 ? -1 : 1;
       const x = highwayX(d) + dir * (12 + q * q * 154);
+      if (side > 0 && Math.abs(trailZ(x) - d) < 16) continue;
       if ((x > 0 && d < 1205) || signs.some((s) => Math.hypot(s.position.x - x, s.position.z - side * d) < 7))
         continue;
       tree(x, height(x, d) - 0.55, side * d, 5 + 14 * hash(i, 17), i);

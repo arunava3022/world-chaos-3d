@@ -94,6 +94,7 @@ export function startPoint(network, start) {
     const side = start === 'north' ? -1 : 1;
     return network.spawn(0, side * (cityEdge + (side < 0 ? 266 : grid * 2.55)), side < 0 ? Math.PI : 0);
   }
+  if (start === 'fernwood') return network.spawn(highwayX(3050), 3050, 0);
   if (start === 'highway') return network.spawn(highwayX(1558), 1558, 0);
   return network.spawn(0, 0, 0);
 }

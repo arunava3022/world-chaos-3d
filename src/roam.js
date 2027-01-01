@@ -60,7 +60,7 @@ export function terrain(w) {
     tiles.some((t) => x >= t.ox && x < t.ox + t.scale && z >= t.oz && z < t.oz + t.scale);
   const wet = ({ x, z }) => lakes.some((l) => contains(l, x, z));
   function ceiling({ x, z }) {
-    if (w.pass && Math.abs(z)<3950) return w.pass.ceiling({ x, z });
+    if (w.pass && Math.abs(z) < 3950) return w.pass.ceiling({ x, z });
     let h = 0;
     const cell = walls.get(Math.floor(x / 40) + 65536 * Math.floor(z / 40));
     if (cell) for (const b of cell) if (b.high > h && contains(b, x, z)) h = b.high;
@@ -77,12 +77,13 @@ export function terrain(w) {
     const r = w.network.nearest(p.x, p.z);
     return !r || r.d > r.r.width / 2 + 1.6;
   }
-  function walkable(p) {
+  function walkable(p, from) {
     if (!loaded(p)) return false;
     const { x, z } = p,
       r = w.network.nearest(x, z);
     if (r && r.d < r.r.width / 2 + 0.52) return true;
-    if ((w.pass && Math.abs(z)<3990) || wet(p)) return false;
+    if (wet(p)) return false;
+    if (w.pass && Math.abs(z) < 3990) return w.pass.ground?.walkable(p, from) ?? false;
     return !walls.get(Math.floor(x / 40) + 65536 * Math.floor(z / 40))?.some((b) => contains(b, x, z));
   }
   // Prefer a nearby launch point with open water straight ahead. A course
@@ -150,6 +151,7 @@ export function moveFree(player, world, input, dt) {
   const p = player,
     walk = world.mode === 'walk',
     fly = world.mode === 'plane';
+  if (walk && p.seated && (input.gas || input.brake)) p.seated = false;
   p.steer += (input.turn - p.steer) * (1 - Math.exp(-dt * (fly ? 4 : 10)));
   p.yaw += p.steer * dt * (walk ? 2.14 : fly ? 1.09 : 1.32);
   if (fly) {
@@ -169,7 +171,7 @@ export function moveFree(player, world, input, dt) {
   p.blocked = false;
   for (let i = 0; i < n; i++) {
     const q = offset(p, (p.speed * dt) / n);
-    if (!(fly ? world.terrain.loaded(q) : walk ? world.terrain.walkable(q) : world.terrain.navigable(q))) {
+    if (!(fly ? world.terrain.loaded(q) : walk ? world.terrain.walkable(q, p) : world.terrain.navigable(q))) {
       p.blocked = true;
       p.speed = 0;
       break;

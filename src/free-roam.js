@@ -1,3 +1,4 @@
+import { sit, restingSpot } from './woodland-map.js';
 import { cityUI } from './city-ui.js';
 import { errands } from './bay-map.js';
 import { terrain, offset, heading, distance, trail, jobs, reached } from './roam.js';
@@ -84,7 +85,9 @@ export function freeRoam(settings, soundOption, change, resume) {
     if (w.mode === 'car') w.parked = { ...p };
     if (mode === 'car') {
       p =
-        w.mode === 'plane' || w.mode === 'boat' || (w.mode === 'walk' && distance(from, w.parked) > 12)
+        w.mode === 'plane' ||
+        w.mode === 'boat' ||
+        (w.mode === 'walk' && (!w.pass || Math.abs(from.z) > 3990) && distance(from, w.parked) > 12)
           ? w.network.spawn(p.x, p.z, p.yaw, w.left) || w.parked
           : w.parked;
       p = { ...p, speed: 0, steer: 0, y: 0, pitch: 0 };
@@ -95,8 +98,8 @@ export function freeRoam(settings, soundOption, change, resume) {
         p = { ...(w.network.spawn(p.x, p.z, p.yaw, w.left) || w.parked), y: 0, pitch: 0 };
       if (w.mode === 'car' || distance(p, w.parked) < 1.4) {
         const side = w.left ? -1 : 1;
-        const q = [offset(p, 0.3, 1.58 * side), offset(p, 0.3, -1.58 * side), offset(p, 3)].find(
-          w.terrain.walkable,
+        const q = [offset(p, 0.3, 1.58 * side), offset(p, 0.3, -1.58 * side), offset(p, 3)].find((q) =>
+          w.terrain.walkable(q),
         );
         if (q) Object.assign(p, q);
       }
@@ -113,6 +116,7 @@ export function freeRoam(settings, soundOption, change, resume) {
     if (mode === 'plane') p.y = Math.max(110, w.terrain.ceiling(p) + 12);
     cancel();
     audio.vehicle(mode);
+    p.seated = false;
     w.mode = mode;
     el('horn').hidden = mode !== 'car';
     w.car = p;
@@ -271,6 +275,12 @@ export function freeRoam(settings, soundOption, change, resume) {
     const now = performance.now();
     if (now > toastUntil) el('roamToast').hidden = true;
     if (now > noteUntil) el('noteLine').hidden = true;
+    const rest = el('rest');
+    rest.hidden = !(w.pass && w.mode === 'walk' && Math.abs(w.car.z) < 3960);
+    if (!rest.hidden) {
+      const label = w.car.seated ? 'Stand · X' : restingSpot(w.car) ? 'Sit on bench · X' : 'Sit · X';
+      if (rest.textContent !== label) rest.textContent = label;
+    }
     if (dt) progress(dt);
     cast.update(w, dt);
     if (w.pass) town.tick();
@@ -326,7 +336,16 @@ export function freeRoam(settings, soundOption, change, resume) {
     audio.horn();
   }
   el('horn').onclick = honk;
+  el('rest').onclick = () => {
+    if (!w?.pass || w.mode !== 'walk' || Math.abs(w.car.z) >= 3960) return;
+    sit(w.car);
+    w.idle = false;
+  };
   function keydown(code) {
+    if (code === 'KeyX' && w?.mode === 'walk') {
+      el('rest').click();
+      return true;
+    }
     if (code === 'KeyJ') {
       honk();
       return true;

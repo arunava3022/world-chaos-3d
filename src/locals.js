@@ -346,7 +346,11 @@ export function locals() {
         body.visible = false;
         return;
       }
-      body.position.set(point.x, w.pass && Math.abs(point.z) > 4000 ? 0.05 : 0, point.z);
+      body.position.set(
+        point.x,
+        w.pass ? (Math.abs(point.z) > 4000 ? 0.05 : w.pass.ground.height(point.x, point.z)) : 0,
+        point.z,
+      );
       body.scale.y = 1 + 0.052 * Math.sin(i * 31) + 0.005 * Math.sin(time * 2.26 + i);
       body.rotation.y = -(host ? heading(point, p) : base.yaw + (Math.cos(time * 0.235 + i) < 0 ? pi : 0));
       const stride = host ? 0 : Math.sin(time * 6 + i) * 0.43;
@@ -359,7 +363,7 @@ export function locals() {
         const beat = time * (i % 2 ? 5 : 7) + i;
         body.rotation.y = -heading(point, p) + 0.21 * Math.sin(beat);
         body.rotation.z = 0.095 * Math.cos(beat);
-        body.position.y = (i % 3 === 0 ? 0.34 : 0.074) * Math.max(0, Math.sin(beat));
+        body.position.y += (i % 3 === 0 ? 0.34 : 0.074) * Math.max(0, Math.sin(beat));
         limbs[0].rotation.z = -0.4;
         limbs[2].rotation.z = 0.4;
         limbs[0].rotation.x = 2.25 + 0.57 * Math.cos(beat);
