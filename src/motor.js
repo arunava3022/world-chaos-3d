@@ -1,3 +1,4 @@
+import { radar } from './city-ui.js';
 import { extendPass, guideNetwork, routeInfo, startPoint } from './highway-map.js';
 import { PASS, circuit, guidedStep } from './pass-map.js';
 import { passScene } from './pass.js';
@@ -135,6 +136,7 @@ function mini(w) {
       c.stroke();
     }
   }
+  if (w.pass) radar(w, c, zoom);
   if (w.job) {
     const t = w.job.points[w.job.step];
     c.beginPath();
@@ -389,6 +391,7 @@ export function motor(renderer, settings, openMap, soundOption) {
   }
   el('assist').onclick = assistance;
   el('factory').onclick = () => {
+    roaming.town.clearPaint();
     model.repaint(0xd53a18);
     try {
       localStorage.removeItem('world-chaos/paint');
@@ -472,7 +475,7 @@ export function motor(renderer, settings, openMap, soundOption) {
   window.addEventListener(
     'keydown',
     (e) => {
-      if (!active || el('destinations').open) return;
+      if (!active || el('destinations').open || el('cityDialog').open) return;
       if (e.code === 'Escape') e.preventDefault();
       e.stopImmediatePropagation();
       if (!e.repeat && roaming.keydown(e.code)) return;
@@ -526,6 +529,10 @@ export function motor(renderer, settings, openMap, soundOption) {
   };
   function draw(dt) {
     if (!w?.car) return;
+    if (el('cityDialog').open) {
+      keys.clear();
+      return;
+    }
     const car = w.car;
     if (
       !w.bay &&

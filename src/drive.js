@@ -87,6 +87,7 @@ async function launch() {
     car.go(i).catch(fail);
   };
   for (const [id, i] of [
+    ['north', 'north'],
     ['pass', PASS],
     ['bay', BAY],
     ['london', 36],

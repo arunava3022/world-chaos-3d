@@ -143,7 +143,7 @@ function launch() {
   });
   return { boat, wake: batch };
 }
-function person(index, simple = false) {
+export function person(index, simple = false, town = false) {
   const { box, oval, tube, finish } = kit(simple);
   const skins = [0xcb8861, 0x834528, 0xffbb94, 0x995635],
     skin = skins[index % 4],
@@ -185,12 +185,17 @@ function person(index, simple = false) {
   tube(navy, 0, 0.937, 0, 0.194, 0.191, 0.048);
   for (const s of [-1, 1]) {
     oval(skin, s * 0.128, 1.637, 0, 0.023, 0.038, 0.022);
-    box(navy, s * 0.054, 1.663, -0.124, 0.092, 0.046, 0.026);
+    if (town) {
+      oval(white, s * 0.049, 1.657, -0.121, 0.025, 0.014, 0.012);
+      oval(navy, s * 0.048, 1.657, -0.132, 0.011, 0.013, 0.006);
+      box(hair, s * 0.05, 1.689, -0.12, 0.05, 0.008, 0.009, -s * 0.12);
+      box(0x84392c, s * 0.017, 1.581, -0.12, 0.037, 0.008, 0.01, s * 0.21);
+    } else box(navy, s * 0.054, 1.663, -0.124, 0.092, 0.046, 0.026);
     box(navy, s * 0.086, 1.333, -0.176, 0.036, 0.24, 0.034, s * -0.26);
   }
-  box(navy, 0, 1.667, -0.13, 0.055, 0.009, 0.008);
+  if (!town) box(navy, 0, 1.667, -0.13, 0.055, 0.009, 0.008);
   oval(skin, 0, 1.627, -0.126, 0.022, 0.029, 0.027);
-  box(0x87402c, 0, 1.58, -0.122, 0.057, 0.012, 0.01);
+  if (!town) box(0x87402c, 0, 1.58, -0.122, 0.057, 0.012, 0.01);
   oval(pants, 0, 0.896, 0, 0.204, 0.124, 0.153);
   const body = finish(),
     limbs = [];
@@ -329,7 +334,7 @@ export function locals() {
     w.contact = null;
     cast.forEach(({ body, limbs, base, ok }, i) => {
       const host = w.bay || i < 2;
-      body.visible = !!ok && !fly && !sail && (host || !w.low || i < 4);
+      body.visible = !(w.pass && p.z < -3975) && !!ok && !fly && !sail && (host || !w.low || i < 4);
       if (!body.visible) return;
       const point = offset(base, host || w.pass ? 0 : Math.sin(time * 0.235 + i) * 6);
       if (!w.terrain.walkable(point)) {

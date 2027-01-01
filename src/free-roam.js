@@ -1,3 +1,4 @@
+import { cityUI } from './city-ui.js';
 import { errands } from './bay-map.js';
 import { terrain, offset, heading, distance, trail, jobs, reached } from './roam.js';
 import { locals } from './locals.js';
@@ -7,6 +8,7 @@ const modes = Object.keys(jobs);
 const activities = { ...jobs, ...errands };
 const labels = { car: 'Car', walk: 'On foot', boat: 'Speedboat', plane: 'Plane' };
 export function freeRoam(settings, soundOption, change, resume) {
+  const town = cityUI({ switchTo, cancel, close, resume });
   const audio = roamAudio(settings),
     dock = el('roamDock'),
     list = el('jobList');
@@ -40,6 +42,7 @@ export function freeRoam(settings, soundOption, change, resume) {
     audio.stopNote();
   }
   function detach() {
+    town.detach();
     close();
     cancel();
     audio.stop();
@@ -60,6 +63,7 @@ export function freeRoam(settings, soundOption, change, resume) {
     cast ??= locals();
     w.scene.add(cast.root);
     w.terrain = terrain(w);
+    if (w.pass) town.attach(w, model);
     w.parked = { ...w.car };
     audio.start();
     soundLabel();
@@ -232,6 +236,7 @@ export function freeRoam(settings, soundOption, change, resume) {
       if (j.step === 3) {
         const k = key(j.id);
         if (spec.paint) {
+          town.clearPaint();
           model.repaint(spec.paint);
           try {
             localStorage.setItem('world-chaos/paint', j.id);
@@ -268,6 +273,7 @@ export function freeRoam(settings, soundOption, change, resume) {
     if (now > noteUntil) el('noteLine').hidden = true;
     if (dt) progress(dt);
     cast.update(w, dt);
+    if (w.pass) town.tick();
     audio.update(w.car, dt);
     const target = w.contact;
     el('talk').hidden = !target;
@@ -278,7 +284,8 @@ export function freeRoam(settings, soundOption, change, resume) {
   }
   function talk() {
     if (!w) return;
-    if (w.contact) show(w.contact.name);
+    if (w.contact?.person) town.talk(w.contact.person);
+    else if (w.contact) show(w.contact.name);
     else show();
   }
   function reset() {
@@ -328,10 +335,11 @@ export function freeRoam(settings, soundOption, change, resume) {
       close();
       return true;
     }
+    if (code === 'KeyN') town.openMap();
     if (code === 'KeyF') talk();
     if (code === 'KeyM') show();
     if (/^Digit[1-4]$/.test(code) && switchTo(modes[+code[5] - 1])) resume();
     return false;
   }
-  return { attach, detach, tick, keydown, reset, pause: audio.pause, close };
+  return { attach, detach, tick, keydown, reset, pause: audio.pause, close, town };
 }

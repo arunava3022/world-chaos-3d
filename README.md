@@ -17,6 +17,14 @@ Roads outside starter areas stream from OpenStreetMap via VersaTiles as you driv
 
 Use `?place=north`, `?place=south`, `?place=pass`, `?place=bay`, `?place=London` or `?camera=cockpit` for alternative starts.
 
+### Northgate city life
+
+Choose **Northgate** or launch with `?place=north`. Use **N** to open the directory and bag, select a numbered destination, then choose **Set route** or **Visit on foot**. You can also follow the street signs and walk into the shops. Stop near a counter or a pedestrian and press **F** to interact.
+
+The city has 16 staffed destinations, 280 sidewalk pedestrians and 72 shoppers. Nearby residents are rendered in batches. Conversations use written stories, branching responses and local keyword matching. Try asking about someone's day, food, directions or work. Typed text stays in the browser. Wallet, inventory, deliveries and relationships are saved in local storage when available. In-game credits have no cash value.
+
+Start at Saffron Bazaar to help sort fruit, then get groceries at Green Basket and ginger at the bazaar to cook at Juniper Kitchen. Collect a parcel at Parcel House for another way to earn credits. Only the marked ground-floor venues offer services. The other buildings are scenery.
+
 ### Controls
 
 | Action | Key |

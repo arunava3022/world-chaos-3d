@@ -248,3 +248,82 @@ body[data-mode='menu'] .tools {
 #destinations #closeAtlas {font-size:23px;padding:1px 10px}
 @media(max-width:960px),(max-height:630px){#cockpit #backStreet {font-size:13px;padding:0 8px}}
 @media(max-width:420px){#cockpit #streetPlace {max-width:98px}#cockpit #motorBar{gap:2px} #cockpit #roamDock{top:calc(var(--gap) + 78px)}}
+
+/* Northgate directory and conversations */
+#roamActions {flex-wrap:wrap}
+#cockpit #cityGuide {background:#86ffdf;color:#082431}
+#cityRoute {display:flex;align-items:center;gap:10px;padding:6px 8px;background:#102631ee;border:1px solid #77ebd35e;border-radius:15px;max-width:100%;pointer-events:auto}
+#cityArrow {display:grid;place-items:center;font-size:22px;color:#83ffdc;width:27px}
+#cityGoal {font-size:13px}
+#cockpit #cityClear {height:24px;width:24px;padding:0;margin-left:auto;font-size:17px}
+#cityDialog {width:min(475px,95vw);max-width:95vw;max-height:92dvh;padding:22px;margin:auto;border-radius:23px;border:1px solid #ffffff34;color:#f7fafc;background:#0d1a28;box-shadow:0 22px 95px #06101994;font:14px Space,sans-serif;touch-action:pan-y;scrollbar-width:thin}
+#cityDialog:has(.townGrid){width:min(832px,95vw)}
+#cityDialog::backdrop {background:#0612249c;backdrop-filter:blur(5px)}
+#cityDialog :is(header,nav,.townStats,.speaker,.townAction,#townChoice div,#townList button) {display:flex;align-items:center;gap:9px}
+#cityDialog header {justify-content:space-between;margin-bottom:14px}
+#cityDialog h2 {font:700 34px/1.1 Raj, sans-serif;margin-top:4px;letter-spacing:-.5px}
+#cityDialog small {display:block;color:#92ffe0;font:11px Mono,monospace;letter-spacing:.4px}
+#cityDialog button {cursor:pointer;color:inherit;background:#213446;border:1px solid #ffffff12;border-radius:12px;padding:10px 13px;font:600 13px Space,sans-serif;touch-action:manipulation}
+#cityDialog button:is(:hover,:focus-visible) {background:#37556c;outline:1px solid #84fddc}
+#cityDialog #townClose{padding:3px 11px;font-size:23px;border-radius:50%}
+#cityDialog nav b {font:bold 20px Raj;color:#ffcc83;margin-left:auto}
+#cityDialog .townStats {font:11px Mono;color:#b4d0e2;gap:16px;padding:10px 0 14px;border-bottom:1px solid #ffffff19}
+.townGrid {display:grid;grid-template-columns:1.18fr 1fr;gap:16px;margin-top:15px}
+.townAtlas {position:relative;aspect-ratio:1.1;background:#142b39;border:1px solid #355266;overflow:hidden;border-radius:15px}
+.townAtlas svg {display:block;width:100%}
+#cityDialog [data-pin] {position:absolute;width:27px;height:27px;transform:translate(-50%,-50%);border-radius:50%;padding:0;background:#fff1cf;color:#183044;box-shadow:0 2px 4px #091c2e8c}
+#cityDialog [data-pin][aria-pressed=true],#cityDialog #visitStore {background:#85ffdf;color:#072836}
+#cityDialog [data-pin][aria-pressed=true] {outline:4px solid #7dfbd445}
+#townList {display:grid;gap:6px;height:min(442px,63vh);align-content:start;overflow-y:auto;scrollbar-width:thin;touch-action:pan-y;padding-right:4px}
+#cityDialog #townList button {text-align:left;gap:10px;background:#162839;border-color:#ffffff0c;padding:9px}
+#cityDialog #townList button[aria-pressed=true]{background:#194447;border-color:#69dec4}
+#townList button span {border-radius:8px;padding:8px 7px;font:12px Mono}
+#cityDialog #townList small {font:11px Space;color:#bad2df;margin-top:3px;letter-spacing:0}
+#townList em {margin-left:auto;font:11px Mono;color:#dbe6ef}
+#townChoice {padding:12px 2px 0}
+#townChoice div{margin-top:9px}
+#townChoice button{flex:auto}
+.speaker,.townMsg {line-height:1.5;padding:15px 0 18px}
+.speaker svg {flex:none;align-self:flex-start}
+.speaker strong{font-size:18px}
+#cityDialog .speaker small {margin:4px 0 8px;color:#ffc978}
+.townActions {display:grid;gap:6px}
+#cityDialog .townAction {justify-content:space-between;text-align:left;padding:12px}
+#cityDialog .townAction b {color:#94ffe6;font-size:12px;text-align:right}
+#cityDialog .answerLabel {margin:17px 0 8px}
+#cityDialog .answers button {background:#142839;font-weight:400;border:1px solid #305067}
+#cityDialog .answers button:hover {background:#254957}
+.cityEyes {transform-origin:50px 48px;animation:blinkTown 4s infinite}
+@keyframes blinkTown {0%,93%,98%,100%{transform:scaleY(1)}95%{transform:scaleY(.06)}}
+@media(max-width:690px){
+ #cityDialog {padding:15px}
+ .townGrid{display:flex;flex-direction:column;gap:12px}
+ #townList{height:235px}
+ #cityDialog [data-pin]{width:23px;height:23px;font-size:11px}
+ #cityDialog .townStats{font-size:10px;gap:9px}
+ #cityDialog .speaker svg{width:64px;height:64px}
+ #cityDialog .townAction{font-size:12px}
+ #cockpit #roamActions button {padding:0 8px;font-size:11px}
+}
+#townSay {display:flex;gap:6px;margin:12px 0 4px}
+#townText {min-width:0;width:100%;padding:10px 12px;border:1px solid #375268;border-radius:10px;background:#091521;color:white;font:13px Space;user-select:text}
+#townSay button{background:#90f6d9;color:#0f2437}
+#townText::placeholder{color:#b3c7d6}
+#cityDialog:focus{outline:none}
+#motorBar button {white-space:nowrap}
+@media(min-width:940px) and (pointer:fine) {
+ #cockpit.bay #motorBar {width:max-content}
+}
+@media(min-width:691px) and (max-height:780px){
+ #cityDialog {padding:15px}
+ #cityDialog h2{font-size:28px}
+ #cityDialog header{margin-bottom:8px}
+ #cityDialog .townStats {padding:7px 0}
+ .townGrid {margin-top:10px}
+ .townAtlas{max-width:calc(100dvh - 294px);margin:auto}
+ #townList{height:min(435px,calc(92dvh - 175px))}
+ #cityDialog .townAction {padding:9px}
+ #cityDialog .speaker {padding:10px 0}
+ #cityDialog .answerLabel{margin:10px 0 5px}
+}
+@media(max-width:690px){#townText{font-size:16px}}

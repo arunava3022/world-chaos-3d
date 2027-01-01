@@ -1,3 +1,4 @@
+import { cityPeople } from './city-people.js';
 import { highwayScene } from './highway.js';
 import { highwayTraffic } from './traffic.js';
 import { highwayX, routeSegment } from './highway-map.js';
@@ -511,6 +512,9 @@ export function passScene(w, photo) {
   shadows.needsUpdate = true;
   waterfallSpray(group, u, w.low);
   w.scene.add(group);
+  const population = new T.Group();
+  group.add(population);
+  const people = cityPeople(population);
   w.routeAt = (z) => routeSegment(block, z);
   const flow = highwayTraffic(group, w);
   function draw(renderer, cam, dt) {
@@ -536,5 +540,5 @@ export function passScene(w, photo) {
     const s = clamp((x - line(z) - 6.35) / (347.3 - 1.42 * line(z)), 0, 1);
     return taper(z) * Math.sin(Math.PI * s) ** 1.16 * (23 + 38 * ridges(x * 0.012, z * 0.009));
   }
-  return { draw, dispose, ceiling, blocked: flow.blocked };
+  return { draw, dispose, ceiling, people, blocked: flow.blocked };
 }

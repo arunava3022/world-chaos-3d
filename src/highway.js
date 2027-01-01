@@ -1,3 +1,5 @@
+import { venues } from './city-life.js';
+import { shopFront } from './city-scene.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cityName, cityEdge, grid, highwayX } from './highway-map.js';
@@ -209,7 +211,8 @@ export function highwayScene({
     }
     // The city grid is cut at the intersection boundaries. A single patch
     // of plain asphalt fills each junction so the lane lines don't overlap.
-    const pieces = [],
+    const fruit = [],
+      pieces = [],
       crossings = [],
       curbs = [],
       towers = [],
@@ -249,55 +252,65 @@ export function highwayScene({
             const bx = cx + dx * 23,
               bz = cz + dz * 23;
             const seed = hash(bx, bz);
-            const w = 28 + seed * 12,
-              d = 30 + hash(bz, bx) * 10;
-            const floors = 2 + Math.floor((cold ? 22 : 10) * hash(bx, 3 * bz) * (1 - Math.abs(cx) / 430));
-            const h = floors * 3.6;
-            place(towers, bx, h * 0.5, bz, w, h, d, 0, colors[Math.floor(seed * colors.length)]);
-            place(trim, bx, h, bz, w + 0.65, 0.66, d + 0.65, 0, 0x767c81);
-            place(trim, bx, h + 1.35, bz, w * 0.43, 2.7, d * 0.53, 0, 0x898986);
-            place(trim, bx, 3.61, bz, w + 1, 0.42, d + 1, 0, cold ? 0x355e6e : 0x9d5036);
-            // Project the block's silhouette onto the shared road shadow mask.
-            const reach = h * 0.86;
-            ctx.fillStyle = '#121a38a8';
-            ctx.beginPath();
-            ctx.moveTo(bx - w / 2, bz - d / 2);
-            ctx.lineTo(bx - w / 2 + reach, bz - d / 2 - reach * 0.43);
-            ctx.lineTo(bx + w / 2 + reach, bz - d / 2 - reach * 0.43);
-            ctx.lineTo(bx + w / 2 + reach, bz + d / 2 - reach * 0.43);
-            ctx.lineTo(bx + w / 2, bz + d / 2);
-            ctx.lineTo(bx - w / 2, bz + d / 2);
-            ctx.fill();
-            // Recessed shopfronts and fabric awnings at pavement level.
-            const front = bx + dx * (w * 0.5 + 0.14);
-            place(trim, front, 1.51, bz, 0.32, 2.96, 6.6, 0, 0x192e3b);
-            for (const a of [-2.75, 0, 2.75])
-              place(trim, front + dx * 0.18, 1.52, bz + a, 0.1, 2.94, 0.095, 0, 0xb8b5a4);
-            place(
-              trim,
-              front + dx * 0.65,
-              3.12,
-              bz,
-              2.45,
-              0.28,
-              10,
-              0,
-              seed > 0.52 ? 0xcc6238 : 0x246956,
-              -dx * 0.18,
-            );
-            const ring = [
-              [-1, -1],
-              [1, -1],
-              [1, 1],
-              [-1, 1],
-            ].map(([a, b]) => ({ x: bx + (a * w) / 2, z: bz + (b * d) / 2 }));
-            block.buildings.push({ ring, height: h + 3 });
+            const venue = cold && venues.find((v) => v.building === bx && v.z === bz);
+            if (venue) {
+              const shop = new T.Group();
+              shopFront(venue, { place, trim, lights, towers, block, tree, group: shop, maps, fruit, ctx });
+              group.add(shop);
+              signs.push(shop);
+              shop.position.z = bz;
+              for (const child of shop.children) child.position.z -= bz;
+            } else {
+              const w = 28 + seed * 12,
+                d = 30 + hash(bz, bx) * 10;
+              const floors = 2 + Math.floor((cold ? 22 : 10) * hash(bx, 3 * bz) * (1 - Math.abs(cx) / 430));
+              const h = floors * 3.6;
+              place(towers, bx, h * 0.5, bz, w, h, d, 0, colors[Math.floor(seed * colors.length)]);
+              place(trim, bx, h, bz, w + 0.65, 0.66, d + 0.65, 0, 0x767c81);
+              place(trim, bx, h + 1.35, bz, w * 0.43, 2.7, d * 0.53, 0, 0x898986);
+              place(trim, bx, 3.61, bz, w + 1, 0.42, d + 1, 0, cold ? 0x355e6e : 0x9d5036);
+              // Project the block's silhouette onto the shared road shadow mask.
+              const reach = h * 0.86;
+              ctx.fillStyle = '#121a38a8';
+              ctx.beginPath();
+              ctx.moveTo(bx - w / 2, bz - d / 2);
+              ctx.lineTo(bx - w / 2 + reach, bz - d / 2 - reach * 0.43);
+              ctx.lineTo(bx + w / 2 + reach, bz - d / 2 - reach * 0.43);
+              ctx.lineTo(bx + w / 2 + reach, bz + d / 2 - reach * 0.43);
+              ctx.lineTo(bx + w / 2, bz + d / 2);
+              ctx.lineTo(bx - w / 2, bz + d / 2);
+              ctx.fill();
+              // Recessed shopfronts and fabric awnings at pavement level.
+              const front = bx + dx * (w * 0.5 + 0.14);
+              place(trim, front, 1.51, bz, 0.32, 2.96, 6.6, 0, 0x192e3b);
+              for (const a of [-2.75, 0, 2.75])
+                place(trim, front + dx * 0.18, 1.52, bz + a, 0.1, 2.94, 0.095, 0, 0xb8b5a4);
+              place(
+                trim,
+                front + dx * 0.65,
+                3.12,
+                bz,
+                2.45,
+                0.28,
+                10,
+                0,
+                seed > 0.52 ? 0xcc6238 : 0x246956,
+                -dx * 0.18,
+              );
+              const ring = [
+                [-1, -1],
+                [1, -1],
+                [1, 1],
+                [-1, 1],
+              ].map(([a, b]) => ({ x: bx + (a * w) / 2, z: bz + (b * d) / 2 }));
+              block.buildings.push({ ring, height: h + 3 });
+            }
             const px = cx + dx * 48,
               pz = cz + dz * 43;
             place(trim, px, 3.7, pz, 0.15, 7.4, 0.15, 0, 0x364052);
             place(trim, px + dx, 7.34, pz, 2.1, 0.14, 0.14, 0, 0x394252);
             place(lights, px + dx * 2, 7.22, pz, 1, 0.16, 0.38, 0, 0xffe6aa);
-            tree(cx + dx * 46, 0, cz + dz * 17, 7 + seed * 5, i * 4 + j + 16);
+            if (!venue) tree(cx + dx * 46, 0, cz + dz * 17, 7 + seed * 5, i * 4 + j + 16);
             if (dx === 1 || i === -3) {
               for (let a = -5; a <= 5; a++)
                 place(lights, cx + dx * 56 + a * 0.9, 0.022, cz + dz * 47, 0.46, 0.026, 2.6, 0, 0xf2eedf);
@@ -329,6 +342,7 @@ export function highwayScene({
     });
     const solid = new T.MeshLambertMaterial(),
       cube = new T.BoxGeometry();
+    if (fruit.length) district.add(instances(fruit, new T.IcosahedronGeometry(1, 0), solid));
     for (const [items, material] of [
       [curbs, sidewalk],
       [towers, facades(u)],
