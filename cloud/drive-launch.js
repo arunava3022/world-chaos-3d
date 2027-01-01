@@ -8,6 +8,7 @@ const account = document.getElementById('driveAccount'),
   notice = document.getElementById('driveNotice');
 account.onclick = () => location.assign('/');
 const guest = new URLSearchParams(location.search).get('guest') === '1';
+document.getElementById('backFlight').onclick = () => location.assign(guest ? '/play?guest=1' : '/play');
 const read = async (path, init = {}) =>
   fetch('/api/' + path, { cache: 'no-store', signal: AbortSignal.timeout(11000), ...init });
 async function connect() {
