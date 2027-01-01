@@ -1,0 +1,329 @@
+@font-face {
+  font-family: Raj;
+  src: url(assets/rajdhani.woff2);
+}
+@font-face {
+  font-family: Space;
+  src: url(assets/space-grotesk.woff2);
+}
+@font-face {
+  font-family: Mono;
+  src: url(assets/ibm-plex-mono.woff2);
+}
+@font-face {
+  font-family: Orbit;
+  src: url(assets/orbitron.woff2);
+}
+:root {
+  color-scheme: dark;
+  --accent: #ff701f;
+  --muted: #adb9ce;
+  --stroke: rgba(169, 197, 231, 0.26);
+  --surface: rgba(11, 18, 29, 0.8);
+  --gutter: clamp(22px, 3.45vw, 86px);
+  --edge: clamp(20px, 4vh, 60px);
+  --size: clamp(43px, 3.3vw, 54px);
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+html,
+body {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: #03060b;
+  color: #fff;
+  font:
+    16px Space,
+    Arial,
+    sans-serif;
+  user-select: none;
+  touch-action: none;
+}
+[hidden],
+body:not([data-mode='menu']) .menu,
+body:not([data-mode='edit']) .edit,
+body:not([data-mode='explore']) .explore,
+body[data-mode='menu'] .tools {
+  display: none !important;
+}
+#planet,
+#space,
+#shade,
+#flare {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+/* The instruments and windshield stay sharp at any drawing-buffer scale. */
+
+#cockpit {position:fixed; inset:0; z-index:10; font:14px Space,Arial,sans-serif; --gap:clamp(12px,2.8vw,36px)}
+#streetGlass,.interior,.windframe {position:absolute;inset:0;width:100%;height:100%}
+#streetGlass {cursor:grab;touch-action:none}
+#streetGlass:active {cursor:grabbing}
+.interior {pointer-events:none;overflow:hidden}
+.outside .interior,#motorSpeed {display:none}
+.outside #motorSpeed {position:absolute;bottom:6%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:4px 13px;border-radius:16px;background:#071522ec;pointer-events:none}
+#motorSpeed b {font:30px Raj;line-height:1;color:white}
+#motorSpeed small,#driveGear {font:10px Mono;color:#afdef0}
+#driveGear {color:#ff9854}
+#motorBar,#motorTools,#pedals {position:absolute;display:flex;gap:6px}
+#motorBar {left:var(--gap);top:var(--gap);max-width:calc(100% - 2 * var(--gap));flex-wrap:wrap}
+#cockpit :is(button,select) {border-radius:22px; background:#0b1824e8;color:white;border:1px solid #ffffff40;font:13px Space,Arial,sans-serif;height:39px;padding:0 14px;cursor:pointer;letter-spacing:0;text-transform:none;box-shadow:0 2px 9px #020a1426}
+#cockpit #streetPlace,#cockpit [data-pedal=gas] {background:#b2f0dc;color:#09202c}
+#cockpit button:hover {border-color:#fff}
+#cockpit button:active {background:#b5592c}
+#motorTools {bottom:15%;right:var(--gap)}
+#navUnit {position:absolute;right:var(--gap);top:var(--gap);width:clamp(146px,15vw,218px);pointer-events:none;background:#0d1925ed;border:1px solid #ffffff50;border-radius:18px;overflow:hidden;box-shadow:0 4px 16px #0004}
+#navUnit div {padding:10px 12px}
+#streetRadar {width:100%;height:clamp(105px,16vh,170px);object-fit:cover}
+#streetName {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#streetCoord {font:10px Mono,monospace;color:#acd2e2}
+#streetStatus {position:absolute;top:58%;left:50%;transform:translateX(-50%);text-align:center;border-radius:18px;background:#09131eea;padding:10px 18px;pointer-events:none}
+#motorHelp,#streetCredit {position:absolute;bottom:14px;font:11px Space;color:#eef6ff;text-shadow:0 1px 3px #000}
+#motorHelp {left:var(--gap);background:#08111bd9;padding:6px 10px;border-radius:12px}
+#streetCredit {right:var(--gap)}
+#pedals {left:var(--gap);right:var(--gap);bottom:5%;pointer-events:none}
+#cockpit #pedals button {height:46px;min-width:54px;touch-action:none;pointer-events:auto;border-radius:12px}
+#cockpit #pedals button:nth-child(-n+2) {font:32px Space;line-height:1}
+#pedals button:nth-child(3) {margin-left:auto}
+@media(max-width:960px),(max-height:630px){
+ #motorHelp {display:none}
+ #cockpit :is(button,select) {height:32px;padding:0 9px;font-size:11px}
+ #cockpit #pedals button {min-width:42px;height:38px}
+ #motorTools {bottom:calc(5% + 45px)}
+ #motorBar {max-width:calc(100% - 176px - var(--gap))}
+ #streetCredit {font-size:9px;bottom:5px}
+ #navUnit {width:140px}
+ #navUnit div {padding:5px 8px;font-size:12px}
+ #streetCoord {font-size:8px}
+}
+@media(max-width:590px){
+ #navUnit {width:111px}
+ #motorBar {max-width:calc(100% - 130px - var(--gap));gap:4px}
+ #streetRadar {height:98px}
+ #streetPlace {max-width:130px}
+ #streetCoord {display:none}
+ #motorTools {bottom:26%;right:12px;flex-direction:column;gap:4px}
+ #cockpit #motorTools button {height:29px;font-size:10px}
+ .outside #motorSpeed {gap:4px;padding:4px 7px;bottom:12%}
+ .windframe {width:130%;left:-15%}
+ #streetStatus {width:75%;top:52%}
+ #pedals {bottom:4%}
+}
+#trips {max-width:calc(100vw - 2 * var(--gutter));flex-wrap:wrap}
+@media (max-height:529px) and (orientation:landscape){
+  #flight-info {top:auto;bottom:12px;left:50%;height:28px}
+  #trips {max-width:57vw;justify-content:flex-end}
+  #location {max-width:36vw}
+}
+
+/* Free roam controls */
+#cockpit {--glass:#091825eb;--mint:#aaf8da}
+#roamDock {position:absolute;left:var(--gap);top:calc(var(--gap) + 49px);width:min(338px,calc(100vw - 2 * var(--gap)));pointer-events:none;display:grid;gap:9px;z-index:2}
+#roamDock button,#roamDock article,#vehicleRow,#morePanel {pointer-events:auto}
+#vehicleRow,#morePanel,#jobPanel,#taskLine,#roamToast,#noteLine {background:var(--glass);border:1px solid #ffffff35;box-shadow:0 5px 18px #06172528;border-radius:18px;color:white}
+#vehicleRow,#roamActions,#morePanel,.jobHeader,#taskLine {display:flex;align-items:center;gap:4px}
+#vehicleRow {padding:4px;width:fit-content}
+#cockpit #vehicleRow button {display:flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;background:none;box-shadow:none;border:0;height:34px;border-radius:13px;font-weight:bold}
+#vehicleRow svg {width:18px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#cockpit #vehicleRow button[aria-pressed="true"] {background:var(--mint);color:#112939}
+#cockpit #vehicleRow button:hover,#cockpit #jobPanel button:hover {background:#355764;color:white}
+#cockpit #talk {color:#13202e;background:#ffbd70}
+#morePanel {flex-wrap:wrap;padding:8px}
+#jobPanel {padding:14px;max-height:49vh;overflow:auto}
+.jobHeader {justify-content:space-between;font-size:18px;margin-bottom:6px}
+#cockpit :is(#closeJobs,#cancelTask) {font-size:21px;height:28px;width:28px;padding:0;border:0;background:#ffffff16}
+#jobList {display:grid;gap:6px}
+#cockpit .jobRow {height:auto;display:flex;padding:10px 11px;gap:10px;align-items:center;background:#ffffff0c;border-radius:12px;border-color:#ffffff14;box-shadow:none;text-align:left}
+.jobRow span,.jobRow strong,#taskLine div {flex:1}
+.jobRow b {color:#a8f6d6;font-size:16px}
+#jobList small,#taskGoal {margin-top:3px;display:block;font:11px Space;color:#b7cfd9}
+#taskLine {gap:10px;padding:10px 12px}
+#taskArrow {font:26px Arial;display:grid;place-items:center;width:32px;height:32px;background:var(--mint);color:#102431;border-radius:50%}
+#roamToast,#noteLine {padding:12px 15px;font-size:13px;line-height:1.4}
+#noteFrom {display:block;color:var(--mint);margin-bottom:6px}
+#flightKeys {position:absolute;right:var(--gap);bottom:25%;display:flex;gap:5px}
+#flightKeys button {touch-action:none}
+#motorSpeed {white-space:nowrap}
+#cockpit #roamMore {letter-spacing:1px}
+@media(max-width:960px),(max-height:630px){
+ #roamDock{top:calc(var(--gap) + 39px);gap:5px;width:min(281px,calc(100vw - 2 * var(--gap)))}
+ #cockpit #vehicleRow button{font-size:11px;padding:0 7px;gap:4px;height:29px}
+ #vehicleRow svg{width:15px}
+ #roamToast,#noteLine{font-size:11px;padding:8px 12px}
+ #cockpit .jobRow{padding:7px}
+ #jobPanel {padding:9px;max-height:calc(100dvh - 148px)}
+ #flightKeys{bottom:calc(5% + 85px)}
+}
+@media(max-width:590px){
+ #motorBar{max-width:calc(100vw - 125px - var(--gap));gap:3px}
+ #roamDock{top:calc(var(--gap) + 75px)}
+ #vehicleRow {gap:1px;padding:3px;border-radius:14px}
+ #cockpit #vehicleRow button {padding:0 7px;font-size:11px;gap:3px}
+ #cockpit #vehicleRow svg{width:13px}
+ #cockpit #streetPlace {max-width:107px}
+ #cockpit #streetView {padding:0 6px}
+ #flightKeys {bottom:37%;flex-direction:column}
+ #jobPanel {max-height:42vh}
+ #noteLine {max-width:75vw}
+ #cockpit #motorTools{bottom:24%}
+}
+@media(max-width:395px){
+ #vehicleRow svg {display:none}
+}
+@media(max-height:490px){
+ #cockpit #navUnit{width:102px}
+ #streetRadar{height:66px}
+ #motorBar{max-width:calc(100vw - 143px)}
+ #roamDock {top:calc(var(--gap) + 39px)}
+ #jobPanel {max-height:calc(100dvh - 135px)}
+ #noteLine {display:none}
+}
+
+#cockpit #riverLaunch {background:#afeede;color:#091825;width:fit-content}
+#cockpit #jobPanel {touch-action:pan-y}
+#cockpit #jobPanel button {touch-action:pan-y}
+@media(max-width:590px) and (min-height:650px){
+ #noteLine {position:fixed;left:var(--gap);bottom:19%;max-width:calc(100vw - 122px);font-size:11px;line-height:1.24}
+}
+@media(max-width:360px){
+ #cockpit #streetPlace{max-width:92px}
+ #cockpit #vehicleRow button{padding:0 5px}
+}
+@media(max-width:730px) and (orientation:landscape){
+ #cockpit #streetPlace {max-width:115px}
+ #cockpit #roamDock {top:calc(var(--gap) + 39px)}
+ #cockpit #flightKeys {right:12px;bottom:43%}
+}
+
+/* Solara Bay desktop layout leaves the horizon and the wheel unobstructed. */
+#cockpit.hideHud > :not(#streetGlass,.interior,#streetStatus,#streetCredit) {display:none!important}
+#cockpit.bay {--glass:#0b1122eb;--mint:#80ffe1}
+#cockpit.bay #streetPlace {background:var(--mint)}
+#cockpit.bay #talk {background:#ffc188}
+#cockpit.bay #jobPanel {scrollbar-width:thin;scrollbar-color:#91f7de55 transparent}
+#cockpit.bay .jobHeader {position:sticky;top:0;background:#0b1122;padding:6px 9px;border-radius:9px}
+@media (hover:hover) and (pointer:fine) and (min-width:940px) and (min-height:510px) {
+ #cockpit.bay #pedals,#cockpit.bay #flightKeys {display:none}
+ #cockpit.bay #navUnit {border-radius:22px;width:clamp(152px,13vw,211px);background:#0b1122e6}
+ #cockpit.bay #motorBar {left:50%;transform:translateX(-50%);flex-wrap:nowrap}
+ #cockpit.bay #roamDock {top:auto;bottom:var(--gap);display:flex;flex-direction:column-reverse;align-items:flex-start}
+ #cockpit.bay #jobPanel {width:100%;max-height:min(55vh,calc(100dvh - 200px))}
+ #cockpit.bay #motorHelp {left:50%;transform:translateX(-50%);white-space:nowrap;bottom:var(--gap)}
+ #cockpit.bay #motorTools {bottom:var(--gap)}
+ #cockpit.outside.bay #motorSpeed {bottom:calc(var(--gap) + 48px);left:auto;right:var(--gap);transform:none;padding:0;background:none;text-shadow:0 2px 8px #000b}
+ #cockpit.outside.bay #motorSpeed b {font-size:55px;font-style:italic}
+ #cockpit.outside.bay #motorSpeed small {color:white;font-weight:bold}
+ #cockpit.outside.bay #driveGear {display:grid;place-items:center;border-radius:7px;padding:4px 7px;background:#11172be6;font-size:14px;color:#80ffe1}
+}
+@media (max-width:1120px) {#cockpit.bay #motorHelp {display:none}}
+
+#jobList .greeting {font-size:13px;color:#c8eade;padding:6px 10px 10px;line-height:1.45}
+
+#loading {position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:12px;background:#0a131d;color:white;z-index:40}
+#loading strong,#destinations h1 {font:italic bold 34px Raj,sans-serif;letter-spacing:1px}
+#loading em,#destinations em {color:#91f7da}
+#loading span {max-width:340px;font-size:14px}
+#cockpit #backStreet {font:italic bold 17px Raj,sans-serif;letter-spacing:.6px;text-transform:uppercase}
+#destinations {margin:auto;padding:24px;max-width:min(490px,94vw);background:#101b29;color:#eaf3fc;border:1px solid #ffffff38;border-radius:22px;touch-action:pan-y;max-height:90dvh}
+#destinations::backdrop {background:#070d18a1;backdrop-filter:blur(6px)}
+#destinations :is(header,footer,.shortcuts) {display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#destinations header {margin-bottom:18px}
+#destinations :is(input,select,button) {background:#203244;border-radius:12px;padding:10px;color:white;cursor:pointer;border:1px solid #ffffff22;font:14px Space}
+#destinations label {font-size:14px}
+#destinations button:hover,#destinations button:focus {background:#93edd3;color:#091b24}
+#destinations input {display:block;width:100%;margin:8px 0;font:16px Space;cursor:text}
+#destinations p {font-size:12px;color:#b1c0ce;line-height:1.6;margin:14px 0}
+#destinations #results {max-height:24vh;overflow:auto;touch-action:pan-y}
+#results button {width:100%;text-align:left;margin-bottom:4px}
+#destinations .shortcuts {margin-top:12px}
+#destinations .shortcuts button {flex:auto;font-size:13px}
+#destinations #closeAtlas {font-size:23px;padding:1px 10px}
+@media(max-width:960px),(max-height:630px){#cockpit #backStreet {font-size:13px;padding:0 8px}}
+@media(max-width:420px){#cockpit #streetPlace {max-width:98px}#cockpit #motorBar{gap:2px} #cockpit #roamDock{top:calc(var(--gap) + 78px)}}
+
+/* Northgate directory and conversations */
+#roamActions {flex-wrap:wrap}
+#cockpit #cityGuide {background:#86ffdf;color:#082431}
+#cityRoute {display:flex;align-items:center;gap:10px;padding:6px 8px;background:#102631ee;border:1px solid #77ebd35e;border-radius:15px;max-width:100%;pointer-events:auto}
+#cityArrow {display:grid;place-items:center;font-size:22px;color:#83ffdc;width:27px}
+#cityGoal {font-size:13px}
+#cockpit #cityClear {height:24px;width:24px;padding:0;margin-left:auto;font-size:17px}
+#cityDialog {width:min(475px,95vw);max-width:95vw;max-height:92dvh;padding:22px;margin:auto;border-radius:23px;border:1px solid #ffffff34;color:#f7fafc;background:#0d1a28;box-shadow:0 22px 95px #06101994;font:14px Space,sans-serif;touch-action:pan-y;scrollbar-width:thin}
+#cityDialog:has(.townGrid){width:min(832px,95vw)}
+#cityDialog::backdrop {background:#0612249c;backdrop-filter:blur(5px)}
+#cityDialog :is(header,nav,.townStats,.speaker,.townAction,#townChoice div,#townList button) {display:flex;align-items:center;gap:9px}
+#cityDialog header {justify-content:space-between;margin-bottom:14px}
+#cityDialog h2 {font:700 34px/1.1 Raj, sans-serif;margin-top:4px;letter-spacing:-.5px}
+#cityDialog small {display:block;color:#92ffe0;font:11px Mono,monospace;letter-spacing:.4px}
+#cityDialog button {cursor:pointer;color:inherit;background:#213446;border:1px solid #ffffff12;border-radius:12px;padding:10px 13px;font:600 13px Space,sans-serif;touch-action:manipulation}
+#cityDialog button:is(:hover,:focus-visible) {background:#37556c;outline:1px solid #84fddc}
+#cityDialog #townClose{padding:3px 11px;font-size:23px;border-radius:50%}
+#cityDialog nav b {font:bold 20px Raj;color:#ffcc83;margin-left:auto}
+#cityDialog .townStats {font:11px Mono;color:#b4d0e2;gap:16px;padding:10px 0 14px;border-bottom:1px solid #ffffff19}
+.townGrid {display:grid;grid-template-columns:1.18fr 1fr;gap:16px;margin-top:15px}
+.townAtlas {position:relative;aspect-ratio:1.1;background:#142b39;border:1px solid #355266;overflow:hidden;border-radius:15px}
+.townAtlas svg {display:block;width:100%}
+#cityDialog [data-pin] {position:absolute;width:27px;height:27px;transform:translate(-50%,-50%);border-radius:50%;padding:0;background:#fff1cf;color:#183044;box-shadow:0 2px 4px #091c2e8c}
+#cityDialog [data-pin][aria-pressed=true],#cityDialog #visitStore {background:#85ffdf;color:#072836}
+#cityDialog [data-pin][aria-pressed=true] {outline:4px solid #7dfbd445}
+#townList {display:grid;gap:6px;height:min(442px,63vh);align-content:start;overflow-y:auto;scrollbar-width:thin;touch-action:pan-y;padding-right:4px}
+#cityDialog #townList button {text-align:left;gap:10px;background:#162839;border-color:#ffffff0c;padding:9px}
+#cityDialog #townList button[aria-pressed=true]{background:#194447;border-color:#69dec4}
+#townList button span {border-radius:8px;padding:8px 7px;font:12px Mono}
+#cityDialog #townList small {font:11px Space;color:#bad2df;margin-top:3px;letter-spacing:0}
+#townList em {margin-left:auto;font:11px Mono;color:#dbe6ef}
+#townChoice {padding:12px 2px 0}
+#townChoice div{margin-top:9px}
+#townChoice button{flex:auto}
+.speaker,.townMsg {line-height:1.5;padding:15px 0 18px}
+.speaker svg {flex:none;align-self:flex-start}
+.speaker strong{font-size:18px}
+#cityDialog .speaker small {margin:4px 0 8px;color:#ffc978}
+.townActions {display:grid;gap:6px}
+#cityDialog .townAction {justify-content:space-between;text-align:left;padding:12px}
+#cityDialog .townAction b {color:#94ffe6;font-size:12px;text-align:right}
+#cityDialog .answerLabel {margin:17px 0 8px}
+#cityDialog .answers button {background:#142839;font-weight:400;border:1px solid #305067}
+#cityDialog .answers button:hover {background:#254957}
+.cityEyes {transform-origin:50px 48px;animation:blinkTown 4s infinite}
+@keyframes blinkTown {0%,93%,98%,100%{transform:scaleY(1)}95%{transform:scaleY(.06)}}
+@media(max-width:690px){
+ #cityDialog {padding:15px}
+ .townGrid{display:flex;flex-direction:column;gap:12px}
+ #townList{height:235px}
+ #cityDialog [data-pin]{width:23px;height:23px;font-size:11px}
+ #cityDialog .townStats{font-size:10px;gap:9px}
+ #cityDialog .speaker svg{width:64px;height:64px}
+ #cityDialog .townAction{font-size:12px}
+ #cockpit #roamActions button {padding:0 8px;font-size:11px}
+}
+#townSay {display:flex;gap:6px;margin:12px 0 4px}
+#townText {min-width:0;width:100%;padding:10px 12px;border:1px solid #375268;border-radius:10px;background:#091521;color:white;font:13px Space;user-select:text}
+#townSay button{background:#90f6d9;color:#0f2437}
+#townText::placeholder{color:#b3c7d6}
+#cityDialog:focus{outline:none}
+#motorBar button {white-space:nowrap}
+@media(min-width:940px) and (pointer:fine) {
+ #cockpit.bay #motorBar {width:max-content}
+}
+@media(min-width:691px) and (max-height:780px){
+ #cityDialog {padding:15px}
+ #cityDialog h2{font-size:28px}
+ #cityDialog header{margin-bottom:8px}
+ #cityDialog .townStats {padding:7px 0}
+ .townGrid {margin-top:10px}
+ .townAtlas{max-width:calc(100dvh - 294px);margin:auto}
+ #townList{height:min(435px,calc(92dvh - 175px))}
+ #cityDialog .townAction {padding:9px}
+ #cityDialog .speaker {padding:10px 0}
+ #cityDialog .answerLabel{margin:10px 0 5px}
+}
+@media(max-width:690px){#townText{font-size:16px}}
