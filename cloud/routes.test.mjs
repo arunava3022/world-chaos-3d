@@ -109,7 +109,7 @@ test('Each remote trail has a single entrance and follows every bend in both dir
 test('Both approaches to every new turnout stay driveable on the rendered terrain grid',()=>{
  const ascent=html.match(/<script>([^]*?)<\/script>/g).find(s=>s.includes('globalThis.Ascent =')).slice(8,-9)
  const {ground}=runInNewContext(ascent+part('  const { sin, cos','    V = (')+'stub=null;'+
-  part('  function hash(x, z)','  const rotors=')+part('  function elevation(x, z)','  function rangeGround')+`
+  part('  function hash(x, z)','  const limestone=')+part('  function elevation(x, z)','  function rangeGround')+`
     let noiseSeed=345
     const terrainY=new Proxy({}, {get(m,k){
       if(!(k in m))m[k]=Math.fround(lattice(k%721-360,Math.floor(k/721)-360))
@@ -240,4 +240,89 @@ test('A second car on a bridge blocks the saved reverse path only while it occup
  step(-1,180)
  assert.ok(pos.z>12)
  assert.equal(pos.x,720)
+})
+test('Crystal Run stays submerged all the way from the spring to open sea',()=>{
+ const ascent=html.match(/<script>([^]*?)<\/script>/g).find(s=>s.includes('globalThis.Ascent =')).slice(8,-9)
+ const {ground,river,head}=runInNewContext(ascent+part('  const { sin, cos','    V = (')+'stub=null;'+
+  part('  function hash(x, z)','  const limestone=')+part('  function elevation(x, z)','  function rangeGround')+`
+    let noiseSeed=345
+    const terrainY=new Proxy({}, {get(m,k){
+      if(!(k in m))m[k]=Math.fround(lattice(k%721-360,Math.floor(k/721)-360))
+      return m[k]
+    }})
+    ;({ground,river,head:springHeight})`)
+ let y0=140
+ for(let x=2080;x>=-2750;x--){
+   const z=river(x),bed=ground(x,z),level=head(x)
+   assert.ok(level>=0&&level<=y0,'uphill flow at '+x)
+   assert.ok(bed<level, 'channel blocked at '+x+' ('+bed+' m vs '+level+' m)')
+   y0=level
+ }
+ assert.equal(y0,0)
+})
+test('High speeds never issue traffic tickets or deduct credits',()=>{
+ const dispatch=runInNewContext(html.match(/<script>([^]*?)<\/script>/g)[6].slice(8,-9)+';Dispatch')
+ const wallet={credits:500,rep:9,law:{fast:2.99}}
+ for(let i=0;i<2000;i++)assert.equal(dispatch.traffic(wallet,.1,i<1000?71:-60,true),undefined)
+ assert.deepEqual([wallet.credits,wallet.rep,wallet.law.points||0],[500,9,0])
+})
+test('Rock contacts work from both directions and only loose stones change wheel heights',()=>{
+ const api=runInNewContext(part('  const { sin, cos','    V = (')+'stub=null;'+
+  part('  function solid(','  let noiseSeed =')+`
+    const colliders=new Map(),net=null,port=null
+    let mode='drive'
+    scatterBody(3228,100,42,1.7,1,1.4,1.1)
+    scatterBody(3252,100,55,.36,.36,0,10)
+    looseStone(3210,22,.67,.8,.4,.19)
+    ;({stoneLift,blocked})`)
+ for(const d of [-1,1]){
+   assert.ok(api.blocked(3228,100.3,42+d*1.7,1,1.6))
+   assert.ok(api.blocked(3252+d,100.3,55,1,1.6))
+   assert.equal(api.stoneLift(3228,42+d),0)
+   assert.ok(api.stoneLift(3210,22+d*.4)>0)
+   assert.equal(api.stoneLift(3210,22+d*1.4),0)
+ }
+ assert.equal(api.stoneLift(3210,22),.19)
+ assert.ok(!api.blocked(3210,100,22,1,1.6))
+})
+test('Giza stays dry and sunlight ramps up through the dune boundary',()=>{
+ const air=runInNewContext(part('  const { sin, cos','    V = (')+'stub=null;'+
+  part('  function desertAir','  function atmosphere')+';desertAir')
+ assert.equal(air(3200,-1200),0)
+ assert.equal(air(6630,-1400),1)
+ assert.equal(air(4800,4200),0)
+ assert.equal(air(8870,-9950),1)
+ for(let x=4800;x<6100;x+=10){
+   const d=air(x+10,-1200)-air(x,-1200)
+   assert.ok(d>=0&&d<.015)
+ }
+})
+test('Each seal pays once and only the complete set awards the chamber bonus',()=>{
+ const {wallet,inspect,done}=runInNewContext(part('  const records=[','  function royalChamber')+`
+  const wallet={sites:[],credits:20},storage="test",notify=()=>{},write=()=>{}
+  ;({wallet,done:relicCount,inspect:i=>inspectExhibit({seal:i,id:'seal'+i,label:seals[i]})})`)
+ for(const i of [1,1,0])inspect(i)
+ assert.equal(wallet.credits,20)
+ assert.equal(done(),0)
+ for(const i of [2,0,1,2])inspect(i)
+ assert.equal(wallet.credits,320)
+ assert.equal(done(),1)
+ assert.equal(wallet.xp,480)
+})
+test('The pyramid doorway, gallery and tomb aisle are walkable with solid walls',()=>{
+ const test=runInNewContext(part('  const { sin, cos','    V = (')+'stub=null;'+
+   part('  function solid(','  let noiseSeed =')+
+   part('  function royalChamber','  const rotors=')+`
+    const colliders=new Map(),mode="walk",noop=()=>{},flat=1,beacon=2,cube=3,limestone=4,ball=5,tube=6,quad=7,pine=8,
+      hash=()=>.45,canvasTex=noop,Basic=function(){},batch=noop
+    royalChamber({x:6630,z:-1480,level:490})
+    ;((x,z)=>!!blocked(6630+x,490.2,z-1480,.38,1.68))`)
+ for(let z=123;z>=79;z-=.2)assert.equal(test(0,z),false)
+ for(const side of [-1,1]){
+   assert.equal(test(side*3,110),true)
+   assert.equal(test(side*4,81),false)
+   assert.equal(test(side*4,77),true)
+   assert.equal(test(side*11,80),true)
+ }
+ assert.equal(test(0,71),true)
 })
