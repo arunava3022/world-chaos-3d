@@ -9,17 +9,17 @@ function part(a,b){
  assert.ok(start>=0&&end>start,a)
  return region.slice(start,end)
 }
-const {wonders,atlas,bridges,guard}=runInNewContext(
+const {wonders,backroads,bendX,atlas,bridges,guard}=runInNewContext(
  part('  const { sin, cos','    V = (')+'stub=null;'+
  part('  const spacing = 3840;','  function reserve(')+
  part('  const bridges =','  let ridge;')+
  part('  function trailX','  function jungle')+
  part('  function buildRoadAtlas','  let atlas=null')+
  part('  function constrainBridge','  function carTravel')+
- 'let yaw=0;({wonders,atlas:buildRoadAtlas(),bridges,guard:(x,z,y,c)=>{yaw=y;return constrainBridge(x,z,c)}})')
+ 'let yaw=0;({wonders:destinations,backroads,bendX,atlas:buildRoadAtlas(),bridges,guard:(x,z,y,c)=>{yaw=y;return constrainBridge(x,z,c)}})')
 test('Single world with reachable scenic stops and airport connections',()=>{
  assert.doesNotMatch(html,/driveLaunch|driveBundle/)
- assert.equal(wonders.length,4)
+ assert.equal(wonders.length,10)
  for(const a of wonders){
    const routes=atlas.directions(a.x,a.gate)
    for(const start of [[90,3980],[90,-3980],[726,1375],[-1200,-1680],...wonders.map(s=>[s.x,s.gate])]){
@@ -79,4 +79,57 @@ test('Fast impacts stop at thin walls and rail scrapes keep forward speed',()=>{
  assert.equal(hit.impact,1)
  assert.equal(hit.speed,66)
  assert.ok(pos.z< -6.5)
+})
+test('Each remote trail has a single entrance and follows every bend in both directions',()=>{
+ assert.equal(backroads.length,6)
+ for(const a of backroads){
+   const route=atlas.directions(a.x,a.gate)(726,1375)
+   const junction=route.findIndex(n=>n.x===a.x&&n.z===a.exit)
+   assert.ok(junction>0,a.name)
+   const path=route.slice(junction)
+   assert.ok(path.length>=a.len/8,a.name)
+   assert.equal(path[0].edges.length,3)
+   assert.equal(path.at(-1).edges.length,1)
+   let total=0
+   for(let i=1;i<path.length;i++){
+     const b=path[i],prev=path[i-1],t=(b.z-a.exit)*a.side
+     assert.ok(Math.abs(bendX(a,t)-b.x)<.001)
+     assert.ok((b.z-prev.z)*a.side>0)
+     const mid=(b.z+prev.z)*.5
+     assert.ok(Math.abs(bendX(a,(mid-a.exit)*a.side)-(prev.x+b.x)*.5)<.5)
+     total+=Math.hypot(b.x-prev.x,b.z-prev.z)
+     if(i<path.length-1)assert.equal(b.edges.length,2)
+   }
+   assert.ok(total>a.len*1.09)
+   const reverse=atlas.directions(a.x,a.exit)(a.x,a.gate)
+   assert.deepEqual(reverse.map(n=>n.id),path.reverse().map(n=>n.id))
+   console.log(a.name,(route.slice(1).reduce((d,b,i)=>d+Math.hypot(b.x-route[i].x,b.z-route[i].z),0)/1000).toFixed(1)+' km')
+ }
+})
+test('Both approaches to every new turnout stay driveable on the rendered terrain grid',()=>{
+ const ascent=html.match(/<script>([^]*?)<\/script>/g).find(s=>s.includes('globalThis.Ascent =')).slice(8,-9)
+ const {ground}=runInNewContext(ascent+part('  const { sin, cos','    V = (')+'stub=null;'+
+  part('  function hash(x, z)','  const rotors=')+part('  function elevation(x, z)','  function rangeGround')+`
+    let noiseSeed=345
+    const terrainY=new Proxy({}, {get(m,k){
+      if(!(k in m))m[k]=Math.fround(lattice(k%721-360,Math.floor(k/721)-360))
+      return m[k]
+    }})
+    ;({ground})`)
+ for(const a of backroads){
+   const points=atlas.directions(a.x,a.gate)(726,1375)
+   for(const [i,b] of points.entries()){
+     if(!i||b.x<1500)continue
+     const p=points[i-1],n=Math.ceil(Math.hypot(p.x-b.x,p.z-b.z)/4)
+     let prev=ground(p.x,p.z)
+     for(let j=1;j<=n;j++){
+       const dx=(b.x-p.x)/n,dz=(b.z-p.z)/n
+       const h=ground(p.x+dx*j,p.z+dz*j)
+       assert.ok(h>0&&Math.abs(h-prev)<.31*Math.hypot(dx,dz),a.name)
+       prev=h
+     }
+   }
+   const h=ground(a.x,a.gate)
+   for(const d of [-12,12])assert.ok(Math.abs(h-ground(a.x+d,a.gate+d))<.04)
+ }
 })
