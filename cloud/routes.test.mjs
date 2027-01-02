@@ -133,3 +133,58 @@ test('Both approaches to every new turnout stay driveable on the rendered terrai
    for(const d of [-12,12])assert.ok(Math.abs(h-ground(a.x+d,a.gate+d))<.04)
  }
 })
+function recoveryTrack(water){
+ return runInNewContext(part('  const { sin, cos','    V = (')+'stub=null;'+
+  part('  const bridges =','  let ridge;')+part('  function constrainBridge','  function drive(dt)')+`
+    let yaw=0,speed=0,trek=null,duty=null,job=null,notice='';
+    const chassis={omega:0},c={l:4.8,w:2,h:1.5},pos={x:365,y:2,z:514};
+    const vel={x:0,z:0,multiplyScalar(f){this.x*=f;this.z*=f},set(x,y,z){Object.assign(this,{x,z})}}
+    const surface=(x,z)=>water?(z-505)*.22:2,shuttleHull=()=>false,blocked=(x,y,z,r)=>!water&&z<500+r
+    function notify(m){notice=m}
+    function noiseBurst(){}
+    function step(gas,dt=1/120){
+      speed+=gas*10*dt
+      vel.set(0,0,-speed)
+      carTravel(dt,c,yaw,gas)
+      shallows(c,dt,gas)
+      pos.y=surface(pos.x,pos.z)
+    }
+    ;({pos,step,escapeTrack,read:()=>notice})
+  `,{water})
+}
+test('A held reverse input backs out of shallow water without resetting or moving on its own',()=>{
+ const car=recoveryTrack(true)
+ for(let i=0;i<600;i++)car.step(1)
+ assert.equal(car.escapeTrack.wet,1)
+ assert.ok(car.pos.y<=-.65&&car.pos.y>=-.83)
+ assert.match(car.read(),/Hold S/)
+ const stop=car.pos.z
+ for(let i=0;i<80;i++)car.step(0)
+ assert.equal(car.pos.z,stop)
+ for(let i=0;i<450;i++)car.step(-1)
+ assert.equal(car.escapeTrack.wet,0)
+ assert.ok(car.pos.z>stop+8)
+})
+test('After a long wall contact the recovery path persists until reverse is held',()=>{
+ const car=recoveryTrack(false)
+ for(let i=0;i<500;i++)car.step(1)
+ const stop=car.pos.z
+ assert.ok(stop>=502.39&&stop<502.7)
+ for(let i=0;i<120;i++)car.step(0)
+ assert.equal(car.pos.z,stop)
+ for(let i=0;i<200;i++){
+   const z=car.pos.z
+   car.step(-1)
+   assert.ok(car.pos.z>=z&&car.pos.z-z<.2)
+ }
+ assert.ok(car.pos.z>stop+3)
+})
+test('Starting with the nose already in the river still allows a full exit in reverse',()=>{
+ const car=recoveryTrack(true)
+ car.pos.z=506
+ for(let i=0;i<390;i++)car.step(1)
+ assert.equal(car.escapeTrack.wet,1)
+ for(let i=0;i<400;i++)car.step(-1)
+ assert.equal(car.escapeTrack.wet,0)
+ assert.ok(car.pos.z>510)
+})

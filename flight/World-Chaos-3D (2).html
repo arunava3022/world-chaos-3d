@@ -8772,6 +8772,7 @@ function city() {
     player.userData.stride(dt, dt ? hypot(pos.x-px,pos.z-pz)/dt : 0, grounded, false, true, false, turn*1.6);
   }
   function resetPose(x, y, z, heading = 0) {
+    clearTrack();
     duty=null;
     pos.set(x, y, z);
     yaw = camAngle = heading;
@@ -11634,7 +11635,7 @@ function city() {
     const X=pos.x+across*cx+along*cz,Z=pos.z+across*cz-along*cx;
     let H=surface(X,Z);
     // A wheel overhanging a bridge rail mustn't pull the car into the water.
-    if(H<-.1)H=max(H,pos.y-1.1);
+    if(H<-.1)H=max(H,-.94,pos.y-1.1);
     const ripple=rough*((noise(X*.61,Z*.61)-.5)*1.1+(noise(X*.19,Z*.19)-.5)*1.65);
     return H+.008+ripple-sink;
   }
@@ -11764,35 +11765,81 @@ function city() {
     }
     return x;
   }
-  function carTravel(dt,c,priorYaw=yaw){
+  // Keep centimetre-scale motion continuous. Samples are local to the current
+  // car and never survive a vehicle switch, a warp or a checkpoint load.
+  const escapeTrack={points:[],dir:0,locked:0,pull:0,wet:0,entry:0,travel:0};
+  function clearTrack(){
+    const s=escapeTrack;
+    s.points.length=0;s.dir=s.locked=s.pull=s.wet=s.entry=s.travel=0;
+  }
+  function rememberPose(c,heading){
+    const s=escapeTrack;
+    let p=s.points.at(-1);
+    if(p&&(p.c!==c||hypot(p.x-pos.x,p.z-pos.z)>2.5)){clearTrack();p=null}
+    if(!p||hypot(p.x-pos.x,p.z-pos.z)>.14){
+      s.points.push({x:pos.x,z:pos.z,a:heading,c});
+      if(s.points.length>138)s.points.shift();
+    }
+  }
+  // Recover along the actual entrance path. A released key or brake stops
+  // immediately, and the driver regains normal steering after clearing contact.
+  function easeOut(dt,c,gas,clear){
+    const s=escapeTrack;
+    if(!gas||!dt)return false;
+    let p=s.points.at(-1);
+    while(p&&hypot(pos.x-p.x,pos.z-p.z)<.002){s.points.pop();p=s.points.at(-1)}
+    if(!p)return false;
+    const d=hypot(pos.x-p.x,pos.z-p.z);
+    if(d>1.6||!clear(p.x,p.z,p.a)){s.points.length=0;return false}
+    const v=min(3.6,max(.92,abs(speed))+6*dt),f=min(1,v*dt/d);
+    const dx=(p.x-pos.x)*f,dz=(p.z-pos.z)*f;
+    pos.x+=dx;pos.z+=dz;yaw=angle(yaw+angle(p.a-yaw)*f);
+    vel.set(dx/dt,0,dz/dt);speed=gas*hypot(dx,dz)/dt;
+    chassis.omega=0;s.travel+=d*f;
+    if(f===1)s.points.pop();
+    if(s.travel>1.6&&!s.wet){s.pull=s.locked=0;s.points.length=0}
+    return true;
+  }
+  function carTravel(dt,c,priorYaw=yaw,gas=0){
     if(dt<=0)return 0;
-    const dx=vel.x*dt,dz=vel.z*dt;
+    const s=escapeTrack,dx=vel.x*dt,dz=vel.z*dt;
     const radius=c.w*.5,arm=max(0,c.l*.5-radius);
-    let ax=sin(yaw)*arm,az=-cos(yaw)*arm;
-    const count=max(1,Math.ceil(hypot(dx,dz)/.42));
+    const count=max(1,Math.ceil(hypot(dx,dz)/.32));
     const startX=pos.x,startZ=pos.z;
     let stopX=false,stopZ=false;
-    function clear(x,z){
-      const y=surface(x,z);
-      if(!Number.isFinite(y)||y<-.09||abs(y-surface(pos.x,pos.z))>.6)return false;
+    function clear(x,z,a=yaw){
+      const y=surface(x,z),from=surface(pos.x,pos.z);
+      if(!Number.isFinite(y)||y<-.82&&y<from-.000001||abs(y-from)>.62)return false;
       if(trek&&mountain.closed(x,z,true,trek.ropes||0))return false;
       if(!duty&&pos.y<11.2&&shuttleHull(x,z,radius))return false;
       if(job?.active&&job.stage===0&&job.id==="log"){
         const t=Dispatch.target(job);
         if(abs(x-t.x)<3.5+radius&&abs(z-t.z)<.48+radius)return false;
       }
+      const ax=sin(a)*arm,az=-cos(a)*arm;
       for(let j=-1;j<=1;j++){
         const X=x+j*ax,Z=z+j*az,Y=surface(X,Z);
-        if(Y<-.09||abs(Y-y)>1.6||blocked(X,max(pos.y,Y)+.14,Z,radius,c.h))return false;
+        if(!Number.isFinite(Y)||abs(max(-.94,Y)-max(-.94,y))>1.6||blocked(X,max(pos.y,Y)+.14,Z,radius,c.h))return false;
       }
       return true;
     }
-    // Reject only the rotation that puts a corner into a wall. Translation
-    // is still tested so reversing and sliding along the wall stay possible.
+    if(s.points.length&&s.points.at(-1).c!==c)clearTrack();
+    if(s.pull&&gas!==s.pull)s.pull=0;
+    if(!s.pull&&gas&&(gas===-s.locked&&abs(speed)<2||s.wet&&gas===-s.entry&&abs(speed)<3)){
+      s.pull=gas;s.travel=0;
+    }
+    if(s.pull){
+      if(easeOut(dt,c,gas,clear))return 0;
+      s.pull=s.locked=0;
+    }
     if(abs(priorYaw-yaw)>1e-7&&!clear(pos.x,pos.z)){
       yaw=priorYaw;chassis.omega=0;
-      ax=sin(yaw)*arm;az=-cos(yaw)*arm;
     }
+    const dir=Math.sign(vel.x*sin(yaw)-vel.z*cos(yaw))||gas;
+    if(dir&&s.dir!==dir&&abs(speed)>.4&&!s.wet){
+      s.points.length=0;s.dir=dir;
+    }
+    if(!s.locked&&abs(speed)>.1&&(!s.wet||dir===s.entry))rememberPose(c,priorYaw);
     for(let i=0;i<count;i++){
       const z=pos.z+dz/count,requested=pos.x+dx/count;
       const x=constrainBridge(requested,z,c);
@@ -11802,17 +11849,59 @@ function city() {
       const slide=constrainBridge(pos.x,z,c);
       if(clear(slide,z)){pos.x=slide;pos.z=z}else stopZ=true;
     }
-    if(!stopX&&!stopZ)return 0;
+    if(!stopX&&!stopZ){
+      if(abs(speed)>1.8&&!s.wet)s.locked=0;
+      return 0;
+    }
     const impact=hypot(stopX?vel.x:0,stopZ?vel.z:0);
     if(stopX)vel.x=0;
     if(stopZ)vel.z=0;
-    // Keep the tangent component instead of feeding a blocked normal velocity
-    // back into the suspension on the next step.
     const tangent=vel.x*sin(yaw)-vel.z*cos(yaw);
     speed=abs(tangent)<.23?0:tangent;
     chassis.omega*=.27;
-    if(abs(pos.x-startX)+abs(pos.z-startZ)<.0001){speed=0;vel.set(0,0,0)}
+    if(abs(speed)<1.3||hypot(pos.x-startX,pos.z-startZ)<.00015){
+      if(!s.locked)s.locked=dir;
+      speed=0;vel.set(0,0,0);
+      // Old saves and moving obstacles can already overlap the body. Move
+      // incrementally toward the closest clear pose only while input is held.
+      if(gas&&!clear(pos.x,pos.z)&&!s.points.length){
+        let best=Infinity,bx=0,bz=0;
+        for(let i=0;i<16;i++){
+          const a=yaw+i*PI/8,X=gas*sin(a),Z=-gas*cos(a);
+          for(let d=.09;d<4.6;d+=.15){
+            const cost=d+.45*(1-cos(a-yaw));
+            if(cost>=best)break;
+            const u=pos.x+X*d,v=pos.z+Z*d;
+            if(abs(constrainBridge(u,v,c)-u)<.01&&clear(u,v)){
+              best=cost;bx=X;bz=Z;break;
+            }
+          }
+        }
+        if(Number.isFinite(best)){
+          pos.x+=bx*dt*2;pos.z+=bz*dt*2;speed=gas*2;vel.set(bx*2,0,bz*2);
+        }
+      }
+    }
     return impact;
+  }
+  function shallows(c,dt,gas){
+    const s=escapeTrack,a=c.l*.36,dx=sin(yaw)*a,dz=-cos(yaw)*a;
+    const h=surface(pos.x,pos.z),front=surface(pos.x+dx,pos.z+dz),rear=surface(pos.x-dx,pos.z-dz);
+    const depth=-min(h,front,rear);
+    if(!s.wet&&depth>.035&&h<1.25){
+      s.wet=1;s.entry=front<rear?1:rear<front?-1:Math.sign(speed)||gas||1;
+      notify(s.entry>0?"Water ahead · Hold S to reverse out":"Water behind · Hold W to drive out");
+      noiseBurst(.38,680,.23);
+    }
+    if(!s.wet)return;
+    if(depth<-.2){s.wet=s.entry=s.locked=0;notify("Back on dry ground");return}
+    const drag=exp(-dt*(1.4+clamp(depth)*3.5));
+    if(Math.sign(speed)===s.entry){
+      speed*=drag;vel.multiplyScalar(drag);
+      if(h<-.68||gas===-s.entry&&abs(speed)<3){
+        speed=0;vel.set(0,0,0);s.locked=s.entry;
+      }
+    }
   }
 
   function drive(dt) {
@@ -11851,11 +11940,14 @@ function city() {
       (abs(abs(pos.z)-4320)<10&&pos.x>=240&&pos.x<=960);
     const rough=paved?.003:crestRoad?.021:mud>.18?.03+.04*wet:onRoad?.012:.077;
     if(!dt||s.init||s.vehicle!==car||car.position.distanceTo(pos)>4){
+      clearTrack();
       s.omega=0;
       updateChassis(0,state,rough,0,0,0,true);
     }
     const grade=s.grade, cosGrade=1/hypot(1,grade);
-    const locked=state.door||state.flooded||wallet.welfare;
+    // Older saves can contain a latched water lock. Allow the driver to back out.
+    state.flooded=false;
+    const locked=state.door||wallet.welfare;
     if(locked)brake=1;
     const steerAxis=axis("right","left");
     const sliding=!locked&&!bike&&brake&&steerAxis&&gas>0&&speed>8&&mud<.2;
@@ -11874,7 +11966,7 @@ function city() {
     const driveRequest=s.throttle*c.acc*power*ratio*(1-state.damage*.74)*(gas<0?.84:torque);
     const wheelLimit=(paved?12.7:11.4)*contact*(1+.045*lowGear);
     const tireForce=clamp(driveRequest*grip,-wheelLimit,wheelLimit);
-    const gravity=grounded?-9.81*grade*cosGrade:0;
+    const gravity=grounded&&!escapeTrack.wet?-9.81*grade*cosGrade:0;
     const coast=gas||brake?0:setup[6]*smooth(.2,6,abs(speed))*(1+.48*smooth(.07,.38,abs(grade)));
     const roadDrag=onRoad?.17+.35*mud+.10*Number(crestRoad):.66;
     const drag=(.0013+.0026*Number(crestRoad)+.006*mud+.006*wet+.018*ford(pos.x,pos.z))*speed*speed+
@@ -11923,8 +12015,9 @@ function city() {
       vel.x*=exp(-dt*.023);vel.z*=exp(-dt*.023);
     }
     brushContact();
-    const force=carTravel(dt,c,priorYaw);
-    if(force>3.8&&crashPulse<=0){
+    const force=carTravel(dt,c,priorYaw,brake||locked?0:gas);
+    shallows(c,dt,gas);
+    if(!escapeTrack.wet&&force>3.8&&crashPulse<=0){
       state.damage=clamp(state.damage+force*force/3600);
       crashPulse=.62;
       noiseBurst(.21,270,min(.33,force*.018));
@@ -13072,7 +13165,8 @@ function city() {
       -cos(yaw),
     );
     U.wakePose.value.copy(pos);
-    U.wakeMotion.value.set(sin(yaw), seaScale ? min(1, abs(speed) * 0.13) : 0, -cos(yaw));
+    const wakeDir=mode==="drive"&&speed<0?-1:1;
+    U.wakeMotion.value.set(sin(yaw)*wakeDir, seaScale||mode==="drive"&&escapeTrack.wet ? min(1, abs(speed) * 0.22) : 0, -cos(yaw)*wakeDir);
     if (!near || q === 0 || camera.position.y <= y + 0.15 || camera.position.y > 2200 || replay) {
       U.reflectPower.value = 0;
       return;
@@ -14053,15 +14147,21 @@ function city() {
         c.font='bold '+(W<550?10:compact?12:13)+'px Space,sans-serif';
         const width=c.measureText(a.name).width+14;
         const side=a.x<4700?-1:1,shift=side*(radius+width/2+4);
-        const edges=[[px+shift,cy],[px-shift,cy]],vertical=[[px,cy-radius-14],[px,py+14],[px-23,cy-radius-14],[px-39,py+16]];
+        const edges=[[px+shift,cy],[px-shift,cy]],vertical=[[px,cy-radius-14],[px,py+14],[px-23,cy-radius-14],[px-39,py+16],[px-68,cy-radius-17],[px-76,cy-37]];
         const options=compact?[...edges,...vertical]:[...vertical,...edges];
         for(const [xx,yy] of options){
           const lx=clamp(xx,width/2+4,W-width/2-4),ly=yy;
           if(ly<12||ly>H-15||ly<53&&lx+width/2>W-49||abs(lx-xx)>radius+4||
             lx+width/2>W-65&&ly>H-160||lx-width/2<103&&ly>H-48||
+            abs(lx-dx(pos.x))<width/2+11&&abs(ly-dy(pos.z))<22||
             prior.some(q=>abs(lx-q.lx)<(width+q.width)/2+3&&abs(ly-q.ly)<23)||
             pins.some(q=>abs(lx-q.px)<width/2+radius+1&&abs(ly-q.cy)<radius+10))continue;
           Object.assign(pin,{lx,ly,width});prior.push(pin);
+          const d=hypot(lx-px,ly-cy);
+          if(abs(lx-px)>20&&abs(ly-cy)>15){
+            c.strokeStyle=a.color;c.lineWidth=1.3;c.beginPath();
+            c.moveTo(px+(lx-px)*radius/d,cy+(ly-cy)*radius/d);c.lineTo(lx,ly);c.stroke();
+          }
           c.fillStyle='#091c2ef5';c.beginPath();c.roundRect(lx-width/2,ly-10,width,20,6);c.fill();
           c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff';c.fillText(a.name,lx,ly);
           break;
@@ -14769,7 +14869,7 @@ function city() {
       sub += " · " + round(wx.temperature ?? 20) + "°C · " + wx.front;
     if (mode === "drive") {
       const a = carState();
-      sub += atPump()
+      sub += escapeTrack.wet?(escapeTrack.entry>0?" · WATER · Hold S to reverse":" · WATER · Hold W to exit"):atPump()
         ? " · J → Workshop · Fuel stop"
         : a.sink > 0.62
           ? " · Bogged · Reverse or stop + Y"
