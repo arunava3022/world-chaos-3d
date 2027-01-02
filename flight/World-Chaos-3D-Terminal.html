@@ -5639,60 +5639,123 @@ function makeRegion(T, renderer, options, setOption, leave) {
       j = smooth(0, 1, z - b);
     return mix(mix(hash(a, b), hash(a + 1, b), i), mix(hash(a, b + 1), hash(a + 1, b + 1), i), j);
   }
-  // The stream and its bed share the 96 m tile boundaries. The steep reach
-  // below the spring drops into the tidal channel that opens to the west.
-  const river=x=>50*sin(x*.002)+18*sin(x*.005)+smooth(1536,1800,x)*(14*sin((x-1536)*.024)+22);
-  const channelWidth=x=>104-54*smooth(1536,1824,x)+19*smooth(1980,2064,x);
+  // A glacial cirque drains through Crystal Run and the tidal reach in Hillcrest.
+  // Height knots coincide with both resolutions of the terrain mesh.
+  function river(x){
+    const tidal=50*sin(x*.002)+18*sin(x*.005);
+    const gorge=-183+56*sin((x-2304)*.0054)+16*sin((x-2304)*.011);
+    return mix(tidal,mix(gorge,-229,smooth(3984,4320,x)),smooth(1536,2256,x));
+  }
+  const channelWidth=x=>104-20*smooth(1536,1940,x)+20*smooth(3000,3840,x)
+    +138*smooth(4070,4350,x)-205*smooth(4500,4790,x);
+  const meltProfile=[0,2,8,19,31,37,41,43,47,51,65,94,137,188,256,344,465,511,554,
+    642,778,848,904,1012,1150,1260,1408,1482,1556,1588,1590];
   function springHeight(x){
-    if(x<=1536)return 0;
-    const profile=[0,3,12,41,113,137,139];
-    const d=clamp((x-1536)/96,0,6),i=min(5,floor(d));
-    return mix(profile[i],profile[i+1],d-i);
+    const d=clamp((x-1536)/96,0,meltProfile.length-1),i=min(meltProfile.length-2,floor(d));
+    return mix(meltProfile[i],meltProfile[i+1],d-i);
   }
   function waterLevel(x,z){
-    return x>1536&&x<2150&&abs(z-river(x))<channelWidth(x)+32?springHeight(x):0;
+    return x>1536&&x<4800&&abs(z-river(x))<channelWidth(x)+60?springHeight(x):0;
   }
   function headwaters(x,z,h){
-    if(x<1536||x>2240||abs(z)>520)return h;
-    const margin=abs(z-river(x)),w=channelWidth(x);
-    const wall=smooth(1520,1990,x)*(1-smooth(2112,2240,x));
-    const crown=wall*(125+165*noise(x/106,z/132)+41*noise(x/27,z/35));
-    const bed=springHeight(x)-mix(11,8,smooth(1536,1740,x))
-      +max(0,margin-w+30)*.32+smooth(w,w+162,margin)*crown*(.77+.22*sin(z*.044+x*.04)+.11*sin(z*.093-x*.031))+smooth(2090,2176,x)*crown;
-    return mix(h,bed,(1-smooth(2130,2240,x))*(1-smooth(295,495,margin)));
+    if(x<1536||x>5280||z>630||z< -1020)return h;
+    const margin=abs(z-river(x)),w=channelWidth(x),level=springHeight(x);
+    const rim=smooth(1720,3040,x);
+    const rough=noise(x/134,z/155)*.62+noise(x/55,z/63)*.25+noise(x/25,z/28)*.13;
+    const ridge=1-abs(rough*2-1);
+    const crown=rim*(56+164*ridge*ridge)*(1+smooth(3730,4460,x)*.42);
+    const mouth=smooth(1536,1776,x);
+    const bank=margin-w+(rough-.5)*23*mouth;
+    const bed=level-mix(10,21,mouth)+mix(20,46,mouth)*smooth(-48,44,bank)
+      +smooth(18,275,bank)*crown+smooth(4650,4780,x)*56+smooth(4710,5030,x)*crown*(1-smooth(70,290,bank));
+    const road=1-smooth(54,168,abs(x-passX(z,2304)));
+    const apron=road*smooth(114,166,margin);
+    const cut=mix(bed,gradeBed(x,z),apron);
+    const amount=(1-smooth(4840,5280,x))*(1-smooth(445,730,margin));
+    return mix(h,cut,amount);
+  }
+  // The road keeps its old grade above the cut. Both tires and mesh use this surface.
+  function passDeck(x,z){
+    return mix(ground(x,z),gradeBed(x,z)+.42,smooth(0,20,min(z+432,80-z)));
+  }
+  function roadSurface(x,z){
+    if(z>=-432&&z<=80&&abs(x-2304)<130&&abs(x-passX(z,2304))<=7.75)return passDeck(x,z);
+    return ground(x,z);
+  }
+  function crystalBridge(){
+    const pts=[],colors=[],indices=[];
+    for(let z=-432,i=0;z<=80;z+=4,i++){
+      const mid=passX(z,2304),next=passX(z+4,2304),dx=next-mid;
+      for(const s of [-1,1]){
+        const x=mid+s*7.7,y=passDeck(x,z);
+        pts.push(x,y,z);colors.push(.25,.27,.25);
+        if(z===80)continue;
+        const slope=Math.atan2(dx,4),len=hypot(dx,4),rise=passDeck(x+dx,z+4)-y;
+        const railX=x+dx*.5,railY=y+rise*.5;
+        batch(cube,flat,0x8b8581,railX,railY-.52,z+2,.62,1.06,len+.12,slope,0,4000,-Math.atan2(rise,len));
+        if(z>=-400&&z<48){
+          batch(cube,flat,0xa4acaf,railX,railY+.82,z+2,.28,.34,len+.11,slope,0,4000,-Math.atan2(rise,len));
+          batch(cube,flat,0x626063,x,y+.4,z,.3,.94,.36,0,0,2000);
+          solid(railX,z+2,.34,len+.07,railY+1.08,railY-.8,slope);
+        }
+        if(i%11===4){
+          const bx=mid+s*5.3,low=ground(bx,z)-3,height=passDeck(bx,z)-low;
+          if(height>4)batch(tube,flat,0x94897a,bx,low+height*.5,z,2.37,height,2.37,0,0,4000);
+        }
+      }
+      if(z<80){
+        const k=i*2;
+        indices.push(k,k+2,k+1,k+1,k+2,k+3);
+        batch(cube,flat,0x635f5a,mid+dx*.5,passDeck(mid+dx*.5,z+2)-1.13,z+2,15,1.23,4.23,0,0,4000);
+      }
+    }
+    const g=new Geo();
+    g.setAttribute('position',new Attr(pts,3));g.setAttribute('color',new Attr(colors,3));
+    g.setIndex(indices);g.computeVertexNormals();mesh(world,g,terrainMat);
   }
   function crystalRun(){
     const verts=[],indices=[],uvs=[];
-    for(let i=0;i<=156;i++){
-      const x=1520+i*4,w=channelWidth(x)+32;
+    crystalBridge();
+    const segments=(4800-1520)/4;
+    for(let i=0;i<=segments;i++){
+      const x=1520+i*4,w=channelWidth(x)+60;
       for(let j=0;j<=12;j++){
         const v=j/6-1,z=river(x)+v*w;
         verts.push(x,springHeight(x)+.21,z);
-        uvs.push(x,v);
+        uvs.push((springHeight(x+56)-springHeight(x-56))/112,v);
         const k=i*13+j;
-        if(i<156&&j<12)indices.push(k,k+1,k+13,k+1,k+14,k+13);
+        if(i<segments&&j<12)indices.push(k,k+1,k+13,k+1,k+14,k+13);
       }
     }
     const geo=new Geo();
     geo.setAttribute('position',new Attr(verts,3));geo.setAttribute('uv',new Attr(uvs,2));geo.setIndex(indices);
     const rapids=new Shader({uniforms:U,side:2,
-      vertexShader:wVert,
+      vertexShader:'varying vec2 flow;'+wVert.replace('void main(){','void main(){flow=uv;'),
       // Use the ocean's actual ripples, reflection, sun and depth colors at the
       // mouth. Advect ribbons of whitewater down the steeper reaches.
       fragmentShader:sea.material.fragmentShader
-        .replace("vec2 uv=q*vec2(.076,.24)",`float slope=smoothstep(1670.,1810.,q.x)*(1.-smoothstep(1910.,2000.,q.x));
+        .replace("uniform float roughSea,regional;","varying vec2 flow; uniform float roughSea,regional;")
+        .replace("vec2 uv=q*vec2(.076,.24)",`float slope=smoothstep(.14,1.15,flow.x);
           depth=mix(depth,.89-.52*slope,smoothstep(1536.,1632.,q.x));
           vec2 uv=(q+vec2(4.1*t*slope,0.))*vec2(.076,.24)`)
+        .replace("vec3 R=reflect(I,N);","N=normalize(N-vec3(flow.x,0.,0.));vec3 R=reflect(I,N);")
+        .replace("vec3 col=mix(water*daylight,reflected,f);","vec3 col=mix(water*daylight,reflected,min(f,.44));")
         .replace("if(cameraPosition.y<wPos.y)",`
           float strand=wave(vec2(q.x*.098+t*1.4,q.y*.46+sin(.07*q.x)*.63));
-          float foam=slope*(.14+.82*smoothstep(.38,.83,strand*.79+b*.36));
+          float rapids=wave(vec2(q.x*.018+t*.33,q.y*.076+.4*sin(.043*q.x)));
+          float ribbons=smoothstep(.23,.89,strand*.41+b*.14+rapids*.57);
+          float foam=slope*(.06+.93*ribbons);
+          float glacial=smoothstep(260.,1520.,wPos.y);
+          col=mix(col,vec3(.034,.35,.46)*daylight,glacial*(.58-.24*f));
+          float ice=smoothstep(4330.,4700.,q.x)*smoothstep(.28,.68,abs(flow.y)+.19*strand);
+          col=mix(col,daylight*vec3(.51,.78,.86),ice);
           col=mix(col,daylight*vec3(.76,.95,1.),foam);
-          if(cameraPosition.y<wPos.y)`)});
+          if(!gl_FrontFacing)`)});
     mesh(world,geo,rapids).castShadow=false;geo.userData.stream=true;
-    for(let i=0;i<110;i++){
-      const x=1615+hash(i,129)*469,z=river(x)+(i%2?1:-1)*channelWidth(x)*(.6+.56*hash(i,174));
+    for(let i=0;i<510;i++){
+      const x=1615+hash(i,129)*3030,z=river(x)+(i%2?1:-1)*channelWidth(x)*(.6+.56*hash(i,174));
       const y=ground(x,z),w=2+hash(i,732)**2*9;
-      if(y+w*.38<springHeight(x)-.4)continue;
+      if(y+w*.38<springHeight(x)-.4||roadGap(x,z)<14)continue;
       batch(leaf,flat,i%2?0x4b5658:0x66645c,x,y,z,w,w*.91,w*1.25,i,.14,1900);
       solid(x,z,w*.79,w*.9,y+w*.39,y-w*.37,i);
     }
@@ -5831,7 +5894,7 @@ function makeRegion(T, renderer, options, setOption, leave) {
     }`;
   }).join('\n');
   function reserve(x,z){
-    if(x>1500&&x<2155&&abs(z-river(x))<channelWidth(x)+14)return true;
+    if(x>1500&&x<4800&&abs(z-river(x))<channelWidth(x)+22)return true;
     if(reservedPass(x,z))return true;
     return desert(x,z)>.42||wonders.some(a=>abs(x-a.x)<a.size+21&&abs(z-a.z)<a.size+36);
   }
@@ -5943,7 +6006,7 @@ function makeRegion(T, renderer, options, setOption, leave) {
         }
         for(let i=0;i<400;i++){
           const x=hash(i,404)*710-355,z=hash(i,784)*612-306;
-          if(abs(x)<14||abs(passZ(X+x,a.row)-Z-z)<14)continue;
+          if(abs(x)<14||(abs(x)<118&&abs(z)<118)||(abs(x+43)<15&&abs(z-153)<31)||abs(passZ(X+x,a.row)-Z-z)<14)continue;
           const w=hash(i,757)**3*2.4+.18;
           if(w>1.52)body(x,z,w*.84,w*.91,w*.29);else looseStone(X+x,Z+z,w*.52,w*.67,i,w*.14);
           part(leaf,i%2?0xb68a58:0xc19968,x,0,z,w,w*.57,w*1.4,i);
@@ -6072,7 +6135,12 @@ function makeRegion(T, renderer, options, setOption, leave) {
       for(const rot of [0,PI])sign(world,label,x,y+.85,z+.711*cos(rot),1.29,.43,rot,"#17262d","#ffd88e");
     }
     const a=wonders[3];
-    seals.forEach((label,i)=>exhibits.push({id:'seal'+i,label,x:a.x+(i-1)*4,y:a.level,z:a.z+77,seal:i}));
+    seals.forEach((label,i)=>{
+      const [x,z]=halls[sealRooms[i]];
+      exhibits.push({id:'seal'+i,label,x:a.x+x+(i===1?3.6:-3.6),y:a.level,z:a.z+z,seal:i});
+    });
+    exhibits.push({id:'pharaoh',label:'the royal mummy',x:a.x,y:a.level,z:a.z-1.6,note:'A gold mask guards the linen-wrapped king beneath a ceiling of stars.'});
+    exhibits.push({id:'sphinx',label:'the Sphinx stela',x:a.x-43,y:a.level,z:a.z+179.5,note:'The inscription points to the north. Follow the gold arrows to the king.'});
   }
   function exhibitAt(){
     if(mode!=="walk"||duty||trek?.line||!grounded)return;
@@ -6096,116 +6164,256 @@ function makeRegion(T, renderer, options, setOption, leave) {
     write(storage+'-wallet',wallet);
     notify(complete?'Three seals restored · +$300 · +360 XP':egypt?e.label+' seal · '+sealCount()+' / 3 · +60 XP':e.label+' · +60 XP · '+e.note);
   }
+  // Clockwise from the south portal. Shared by construction, discoveries and both maps.
+  const halls=[
+    [0,115,0,0,'Gate of the Sun'], [0,81,20,24,'Hall of Offerings'],
+    [-66,81,24,22,'Falcon Court'], [-66,-61,26,24,'Hall of Reeds'],
+    [62,-61,24,26,'Solar Chapel'], [62,41,22,22,'Hall of Jars'],
+    [-30,41,20,20,'Jackal Gate'], [-30,-29,18,18,'Gallery of Stars'],
+    [0,-29,18,16,'Antechamber'], [0,0,22,22,'King’s Chamber']
+  ];
+  const sealRooms=[2,4,6];
   function royalChamber(a){
     const {x:X,z:Z,level:Y}=a;
-    const gold=0xfbb453,lapis=0x123954,ink=0x1d171a,stone=0xba7741;
-    const slab=(x,y,z,w,h,d,c,m=flat)=>batch(cube,m===flat?limestone:m,c,X+x,Y+y,Z+z,w,h,d,0,0,2400);
-    const wall=(x,z,w,d,h=8)=>solid(X+x,Z+z,w,d,Y+h,Y-.35);
-    const shape=(g,x,y,z,w,h,d,c,tilt=0)=>batch(g,beacon,c,X+x,Y+y,Z+z,w,h,d,0,tilt,450);
-    // Courses terminate at either side of a recessed doorway.
+    const gold=0xf1ab46,lapis=0x173a52,ink=0x241921,stone=0xc8894b;
+    const slab=(x,y,z,w,h,d,c,m=beacon,ry=0,rz=0)=>batch(cube,m,c,X+x,Y+y,Z+z,w,h,d,ry,rz,m===limestone?2400:400);
+    const wall=(x,z,w,d,h=9,lo=-.35)=>solid(X+x,Z+z,w,d,Y+h,Y+lo);
+    // Bake a warm overhead key and a cooler rim on the small carved details.
+    const enamel=new Basic();
+    enamel.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 vCarving;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        vCarving=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
+        #include <begin_vertex>`);
+      shader.fragmentShader='varying vec3 vCarving;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 n=normalize(vCarving);
+        float key=max(dot(n,normalize(vec3(-.54,.88,-.7))),0.);
+        float rim=max(dot(n,normalize(vec3(.8,.12,.55))),0.);
+        outgoingLight*=vec3(.46,.31,.2)+key*.87+vec3(.4,.52,.74)*rim;
+        outgoingLight+=.14*pow(key,19.)*vec3(1.,.83,.49);
+        #include <opaque_fragment>`);
+    };
+    const shape=(g,x,y,z,w,h,d,c,tilt=0,m=enamel)=>batch(g,m,c,X+x,Y+y,Z+z,w,h,d,0,tilt,m===flat||m===limestone?2400:400);
     for(let i=0;i<12;i++){
-      const r=115-(i+.5)*.785;
+      const r=115-(i+.5)*.785,tint=i%3?0xd49854:0xe9b873;
       for(const s of [-1,1]){
-        const tint=i%3?0xd49854:0xe9b873;
-        slab(s*(r+10.5)/2,i+.46,0,r-10.5,1.05,r*2,tint);
-        slab(s*6.575,i+.46,(r+95)/2,7.85,1.05,r-95,tint);
-        slab(s*6.575,i+.46,(71-r)/2,7.85,1.05,r+71,tint);
+        slab(s*(r-2),i+.46,0,4,1.05,2*r,tint,limestone);
+        slab(s*(r-1.4)/2,i+.46,r-2,r-6.6,1.05,4,tint,limestone);
       }
-      slab(0,i+.46,-(r+53)/2,5.31,1.05,r-53,0xd99e62);
-      if(i>=5)slab(0,i+.46,r-2,5.31,1.05,4.1,i%3?0xd49854:0xe9b873);
+      slab(0,i+.46,2-r,2*r-8,1.05,4,tint,limestone);
+      if(i>=5)slab(0,i+.46,r-2,5.22,1.05,4,tint,limestone);
     }
-    // A hollow core with a 20 m gallery, 19 m hall and closed back wall.
-    wall(0,-21.5,230,187);
+    wall(0,-111,230,8,12);
     for(const s of [-1,1]){
-      wall(s*62.5,83.5,105,23);
-      wall(s*58.8,105,112.4,20);
-      slab(s*2.85,2.4,105,.54,4.8,20,0x673419,beacon);
-      slab(s*10.27,3.8,83.5,.56,7.6,23,0x693b28,beacon);
-      slab(s*6.3,3.9,95,7.4,7.8,.42,0x58321c,beacon);
-      slab(s*3.5,2.6,115,1.65,5.4,2.3,stone);
-      for(let i=0;i<5;i++)slab(s*3.5,.38+i*1.1,116.17,1.57,.19,.12,i%2?gold:lapis);
+      wall(s*111,0,8,222,12);wall(s*58.8,111,112.4,8,12);
+      slab(s*3.48,2.5,114.6,1.74,5,3,stone,limestone);
+      for(let i=0;i<5;i++)slab(s*3.48,.38+i*1.1,116.13,1.71,.19,.12,i%2?gold:lapis);
       for(let j=0;j<5;j++){
         const z=119+j*8;
-        slab(s*4.7,.6,z,.68,1.24,.68,stone);wall(s*4.7,z,.68,.68,1.24);
-        slab(s*4.7,1.31,z,.55,.23,.55,gold,beacon);
+        slab(s*4.7,.6,z,.68,1.24,.68,stone,limestone);wall(s*4.7,z,.68,.68,1.24);
+        slab(s*4.7,1.31,z,.55,.23,.55,gold);
       }
     }
-    slab(0,5.73,115,10.3,1.06,2.45,lapis);
-    slab(0,5.21,116.25,10.3,.16,.16,gold,beacon);
-    shape(ball,0,5.79,116.27,.95,.95,.21,gold);
-    for(let i=0;i<8;i++)for(const s of [-1,1])slab(s*(.67+.41*i),5.86+.04*i,116.26,.35,.51-.04*i,.11,gold,beacon);
-    slab(0,3.8,71.8,20,7.6,.4,0x60351b,beacon);
-    slab(0,4.83,105,5.35,.24,20,0x33190d,beacon);
-    slab(0,7.55,83.5,20,.34,23,0x171d2a,beacon);
-    solid(X,Z+105,5.35,20,Y+12,Y+4.71);
-    solid(X,Z+83.5,20,23,Y+12,Y+7.38);
-    for(let j=0;j<25;j++)for(let i=-5;i<=5;i++){
-      if(j>12&&abs(i)>1)continue;
-      const x=i*1.82,z=72.9+1.8*j;
-      slab(x,-.005,z,1.805,.096,1.787,i===0?(j%2?0xae6a33:0x92552b):[0x794522,0x703d22,0x64331a][(i+6+j*7)%3],beacon);
-    }
-    // Painted papyrus, sun discs, ankhs and a tiled limestone frieze.
-    const art=canvasTex(1024,512,(c,w,h)=>{
-      const g=c.createRadialGradient(512,292,6,512,256,575);
-      g.addColorStop(0,'#f6bc6b');g.addColorStop(1,'#69321c');c.fillStyle=g;c.fillRect(0,0,w,h);
-      for(let i=0;i<10000;i++){c.fillStyle=i%2?'#f5ce7d28':'#26171624';c.fillRect(hash(i,66)*w,hash(i,48)*h,1+hash(i,12)*5,2)}
-      for(let i=0;i<8;i++)for(let j=0;j<5;j++){c.strokeStyle='#2e18153b';c.lineWidth=3;c.strokeRect(170*i-(j%2)*85,j*103,170,103)}
-      for(const y of [14,440]){
-        c.fillStyle='#142c36';c.fillRect(0,y,w,52);
-        for(let i=0;i<32;i++){c.fillStyle=['#c88e38','#206568','#9b3920','#f1b84c'][i%4];c.fillRect(i*32,y+9,25,33)}
-      }
-      for(let i=0;i<9;i++){
-        c.save();c.translate(64+i*112,244);c.lineWidth=11;c.strokeStyle='#422a21';
-        c.beginPath();c.ellipse(0,-99,20,32,0,0,2*PI);c.moveTo(0,-67);c.lineTo(0,18);c.moveTo(-36,-54);c.lineTo(36,-54);c.stroke();
-        c.fillStyle=i%2?'#154955':'#973821';c.beginPath();c.arc(0,77,31,0,tau);c.fill();
-        c.strokeStyle='#1e4848';c.beginPath();c.moveTo(-44,135);c.lineTo(0,153);c.lineTo(44,135);c.stroke();c.restore();
-      }
-    });
-    const mural=new Basic({map:art,side:2});
-    for(const s of [-1,1]){
-      for(let j=0;j<3;j++){
-        batch(quad,mural,0xffffff,X+s*2.56,Y+2.45,Z+98.3+j*6.6,6.55,4.4,1,PI/2,0,440);
-        batch(quad,mural,0xffffff,X+s*9.96,Y+3.25,Z+75.85+j*7.62,7.57,6.45,1,PI/2,0,440);
-      }
-      for(const z of [76,83,90]){
-        const x=s*6.48;
-        wall(x,z,1.5,1.5);
-        shape(tube,x,3.66,z,1.53,7.35,1.53,0x884722);
-        for(const y of [.36,.77,5.85,6.4,7])shape(tube,x,y,z,1.98,.35,1.98,y===6.4?lapis:gold);
-      }
-      for(const z of [98,104,110,115]){
-        const x=s*2.15;
-        slab(x,1.73,z,.13,1.12,.18,ink,beacon);
-        shape(tube,x,2.24,z,.43,.22,.43,0xaa6131);
-        shape(pine,x,2.61,z,.36,.66,.36,0xffb439);
-        shape(ball,x,2.43,z,.28,.47,.28,0xffed9c);
-      }
-    }
-    batch(quad,mural,0xffffff,X,Y+3.7,Z+72.03,19.94,7.3,1,0,0,440);
-    // Wrapped guardians in open, upright lapis sarcophagi.
-    for(const x of [-4,0,4]){
-      const z=77;
-      wall(x,z,2.24,1.85,4.6);
-      slab(x,.25,z,2.55,.54,2.1,lapis,beacon);
-      slab(x,2.2,z-.58,2.23,3.88,.44,0x132233,beacon);
-      for(const s of [-1,1])slab(x+s*1.06,2.29,z,.15,3.8,1.51,gold,beacon);
-      for(let i=0;i<24;i++){
-        const w=.78+.61*smooth(3,19,i)-.36*smooth(20,23,i);
-        shape(tube,x,.61+i*.108,z,w,.123,.72,i%4?0xe6bc81:0xc79560,.052*sin(i));
-      }
+    slab(0,5.73,114.6,10.3,1.46,3.4,lapis,limestone);
+    slab(0,5.21,116.33,10.3,.16,.16,gold);
+    shape(ball,0,5.79,116.37,.95,.95,.21,gold);
+    for(let i=0;i<8;i++)for(const s of [-1,1])slab(s*(.67+.41*i),5.86+.04*i,116.36,.35,.51-.04*i,.11,gold);
+    // The guardian faces the causeway. A rounded lion back, flanks, paws and striped nemes.
+    {
+      const lion=(x,y,z,w,h,d,c=0xdba76b,r=0)=>shape(ball,x-43,y,z+153,w,h,d,c,r,limestone);
+      const block=(x,y,z,w,h,d,c=0xd4a062,r=0)=>slab(x-43,y,z+153,w,h,d,c,limestone,0,r);
+      block(0,.56,0,21,1.2,53);block(0,1.29,0,19,.35,51,0x996634);wall(-43,153,21,53,1.45);
+      lion(0,5,-6,15,10.6,37);lion(0,8,6,14,14,15);wall(-43,146,14,35,12);
       for(const s of [-1,1]){
-        shape(tube,x+s*.25,2.37,z+.43,.23,1.03,.23,0xe9c992,s*.91);
-        shape(tube,x+s*.35,2.29,z+.47,.26,.17,.27,gold,s*.91);
-        for(let i=0;i<8;i++)slab(x+s*(.53-.017*i),2.98+i*.111,z,.34,.116,.63,i%2?lapis:gold,beacon);
+        lion(s*5.6,4,-15,7,9,15);lion(s*6,2.26,-10,5,3,17);
+        lion(s*4.9,3.25,15,5.1,4.6,21);lion(s*4.6,6,7,5.8,11,9);
+        wall(-43+s*4.9,171,5.1,14,5);
+        for(let j=0;j<4;j++)lion(s*(3.17+j*1.16),2.52,23,1.23,2.5,4.6,0xd6a168);
+        block(s*4.8,15.8,6,3.1,9.6,6.3,0xc99254,s*.32);
+        for(let j=0;j<10;j++)block(s*(5.93-.29*j),12.3+j*.83,9.18,3.16,.17,.15,0x89542b,s*.32);
       }
-      shape(ball,x,3.55,z,.84,1.04,.85,gold);
-      for(const s of [-1,1]){shape(ball,x+s*.17,3.64,z+.4,.22,.059,.055,ink,s*.1);slab(x+s*.17,3.73,z+.4,.23,.042,.04,lapis,beacon)}
-      shape(ball,x,3.5,z+.42,.086,.21,.1,0xc98039);
-      shape(ball,x,3.33,z+.39,.21,.047,.06,ink);
-      shape(tube,x,3.05,z+.4,.13,.38,.13,lapis);
-      shape(ball,x,4.08,z,.36,.36,.36,0x18c4b4);
+      lion(0,19,6,11.4,9,10.5,0xbc8448);lion(0,17.2,9,8.4,10.2,7.9);
+      block(0,20.65,10.25,9.1,.84,3.99,0x955f33);lion(0,21.2,12,.97,2.3,1.17);
+      for(const s of [-1,1]){
+        lion(s*1.59,18.24,12.4,2.38,.59,.53,0x4e301f,s*.09);
+        lion(s*1.58,18.18,12.54,1.62,.37,.36,0xa97644);
+        lion(s*1.7,18.95,12.17,2.9,.49,.55,0x7c502b,s*.05);
+        lion(s*4.02,17.6,9.9,1.09,2.61,1.1);
+      }
+      lion(0,17.46,12.94,1.18,2.43,1.44);lion(0,16.47,13.06,1.69,.66,1.2);
+      lion(0,15.34,12.63,2.43,.38,.4,0x744426);lion(0,15.02,12.51,2.17,.4,.6);
+      block(0,12.12,11.74,1.52,3.5,1.66,0xa66d36);
+      block(0,4.6,16,4,6.4,1.55,0xaf6442);wall(-43,169,4,1.55,8);
+      for(let j=0;j<7;j++)block(0,2.24+j*.72,16.8,3.3,.12,.09,0x80482c);
+      lion(0,7.73,16,4,2.68,1.53,0xaf6442);
     }
-    for(let j=0;j<110;j++)shape(ball,hash(j,88)*19-9.5,7.35,72+hash(j,37)*22,.064,.023,.064,gold);
+    // Painted stonework. Each stamp is a vector path, with a light bevel and worn edges.
+    function panel(style){
+      return new Basic({map:canvasTex(768,512,(c,w,h)=>{
+        c.fillStyle=['#b98c5c','#c19460','#95643e','#16344a','#8b5037'][style];c.fillRect(0,0,w,h);
+        for(let j=0;j<6;j++)for(let i=-1;i<5;i++){
+          const x=i*192+(j%2)*96,y=j*h/6;
+          c.fillStyle='rgba(58,23,11,'+hash(i,j)*.22+')';c.fillRect(x,y,192,h/6);
+          c.lineWidth=2;c.strokeStyle='#ffdb9570';c.strokeRect(x+2,y+2,191,h/6-1);
+          c.strokeStyle='#29130fa1';c.strokeRect(x,y,192,h/6);
+        }
+        if(style<2){
+          const strokes=['M0 -4V17M-12 1H12M0 -4C-20 -26 20 -26 0 -4','M-14 -13L-4 -4H12L4 0L12 13H-6V4L-14 1ZM-2 13V18M-8 18H8','M-13 8Q0 -17 13 8ZM0 -3V7M-10 15H10','M-15 -10Q0 -17 15 -9M-15 0Q-2 -12 14 0Q4 9 -15 0M-6 5L-10 15M0 5Q12 19 12 10','M-14 -12H14L8 -6H-8ZM-14 0H14L8 6H-8ZM-14 13H14','M0 17V-9L-12 -16M0 -9L12 -16M-8 17H8M-9 -4Q0 6 9 -4'].map(p=>new Path2D(p));
+          for(let i=0;i<16;i++){
+            c.fillStyle='#4a251990';c.fillRect(i*48,51,2,407);
+            for(let j=0;j<8;j++){
+              const path=strokes[floor(hash(i+style*31,j+47)*6)];
+              c.save();c.translate(24+i*48,79+j*49);c.lineWidth=3;
+              c.strokeStyle='#ffdd95';c.stroke(path);c.translate(0,-2);
+              c.strokeStyle=style?['#294543','#88341f','#432417'][(i+j)%3]:'#53351f';c.stroke(path);c.restore();
+            }
+          }
+          for(const y of [10,456]){
+            c.fillStyle='#122936';c.fillRect(0,y,w,46);
+            for(let i=0;i<32;i++){c.fillStyle=['#cf9535','#237477','#9a341e','#f7cc75'][i%4];c.fillRect(i*24,y+7,20,32)}
+          }
+          if(style){
+            c.fillStyle='#ad7440';c.fillRect(240,56,288,400);
+            c.strokeStyle='#462416';c.lineWidth=6;
+            for(const [d,color] of [
+              ['M314 382L341 256H375L365 382H393L399 396H352L348 320L333 396H294Z','#914025'],
+              ['M312 176L383 161L419 220L459 198L469 211L411 246L384 214L373 269H319L311 209L278 264L264 248Z','#aa4626'],
+              ['M314 255H380L402 332L297 326Z','#f6d89b'],['M315 171L322 97L373 125L425 132L405 151H371V177Z','#152e39'],
+              ['M316 169L377 167L365 199L342 207L320 192Z','#e5b541'],['M465 396V166L451 153L481 148L473 169V396Z','#dfb753']]){
+              const path=new Path2D(d);c.fillStyle=color;c.fill(path);c.stroke(path);
+            }
+            c.fillStyle='#f6c454';c.fillRect(363,129,11,6);
+            c.beginPath();c.arc(418,100,28,0,tau);c.fillStyle='#b9351c';c.fill();c.stroke();
+          }
+        }else if(style===3){
+          c.fillStyle='#ffd985';
+          for(let j=0;j<8;j++)for(let i=0;i<12;i++){
+            c.beginPath();for(let k=0;k<10;k++){const r=k%2?4:15;c.lineTo(i*64+32+sin(k*PI/5)*r,j*64+32-cos(k*PI/5)*r)}c.fill();
+          }
+        }
+        for(let i=0;i<39000;i++){
+          c.fillStyle=i%2?'#ffde8a32':'#16081338';c.fillRect(hash(i,892)*w,hash(i,84)*h,1+hash(i,18)*4,hash(i,87)*3);
+        }
+        const g=c.createRadialGradient(384,265,0,384,265,470);
+        g.addColorStop(0,style<2?'#ffb33d80':'#efa64822');g.addColorStop(.53,'#34100751');g.addColorStop(1,'#0d0814cf');
+        c.fillStyle=g;c.fillRect(0,0,w,h);
+      })});
+    }
+    const texts=panel(0),art=panel(1),floorMat=panel(2),stars=panel(3),granite=panel(4);
+    slab(-43,4.7,169.88,3.49,5.55,.08,0xffeacb,texts);
+    slab(-43,.8,179.58,4,1.44,.16,0xffeacb,art);
+    const torch=(x,z)=>{
+      shape(tube,x,.78,z,.24,1.49,.24,0x543322);shape(tube,x,1.53,z,.54,.19,.54,gold);
+      shape(pine,x,1.92,z,.39,.68,.39,0xff8924);shape(ball,x,1.81,z,.33,.43,.33,0xffef9a,0,beacon);
+    };
+    function floorAndRoof(x,z,w,d,h,grand){
+      slab(x,-.016,z,w,.12,d,0xffffff,floorMat);
+      slab(x,h+.21,z,w,.42,d,grand?0xffd48c:0x66361b,grand?stars:floorMat);
+      wall(x,z,w,d,12,h);
+    }
+    // Build short wall sections so carved figures retain the same proportions around corners.
+    function edge(x,z,len,h,alongX,side,style){
+      const panelCount=Math.ceil(len/(h*1.66)),l=len/panelCount;
+      wall(x,z,alongX?len:1,alongX?1:len,h);
+      for(let i=0;i<panelCount;i++){
+        const p=(i+.5)*l-len/2,xx=x+(alongX?p:0),zz=z+(alongX?0:p);
+        slab(xx,h/2,zz,l,h,1,0xffffff,style,alongX?0:PI/2);
+        if(l>4)torch(xx-(alongX?0:side*.88),zz-(alongX?side*.88:0));
+      }
+    }
+    for(let i=1;i<halls.length;i++){
+      const [x,z,w,d]=halls[i],[px,pz,pw,pd]=halls[i-1],dx=Math.sign(x-px),dz=Math.sign(z-pz);
+      const fromX=px+dx*pw/2,fromZ=pz+dz*pd/2,toX=x-dx*w/2,toZ=z-dz*d/2;
+      const cx=(fromX+toX)/2,cz=(fromZ+toZ)/2,L=hypot(toX-fromX,toZ-fromZ),H=i===9?10:8;
+      floorAndRoof(cx,cz,dx?L:5.2,dx?5.2:L,4.9,false);
+      for(const s of [-1,1]){
+        edge(cx+s*3.1*abs(dz),cz+s*3.1*abs(dx),L,4.9,!!dx,s,i%3===0?art:texts);
+        for(let j=0;j<4;j++){
+          const offset=s*(2.55-j*.23);
+          slab(cx+abs(dz)*offset,3.87+j*.3,cz+abs(dx)*offset,dx?L:.52,.31,dx?.52:L,0x72482d,floorMat);
+        }
+        slab(cx+s*abs(dz)*1.47,.049,cz+s*abs(dx)*1.47,dx?L:.069,.009,dx?.069:L,0xcb9048);
+      }
+      // Gold arrows point inward. Following the same line backwards leads out.
+      for(let j=-L/2+2;j<L/2;j+=7){
+        for(const s of [-1,1])slab(cx+j*dx+.3*s*dz,.056,cz+j*dz-.3*s*dx,.77,.012,.095,gold,beacon,Math.atan2(dx,dz)+s*.53);
+      }
+      floorAndRoof(x,z,w,d,H,true);
+      if(i<9){
+        const sx=Math.sign(halls[i+1][0]-x),sz=Math.sign(halls[i+1][1]-z);
+        for(const r of [2.1,2.88])for(const s of [-1,1]){
+          slab(x+sx*(w/2-r)+s*sz*.43,.057,z+sz*(d/2-r)-s*sx*.43,1.09,.014,.122,gold,beacon,Math.atan2(sx,sz)+s*.57);
+        }
+      }
+      const style=i===9?granite:i%2?art:texts;
+      for(const s of [-1,1])for(const across of [true,false]){
+        const door=[halls[i-1],halls[i+1]].some(room=>room&&(across?room[0]===x&&Math.sign(room[1]-z)===s:room[1]===z&&Math.sign(room[0]-x)===s));
+        const l=across?w:d,xx=across?x:x+s*(w+1)/2,zz=across?z+s*(d+1)/2:z;
+        if(!door)edge(xx,zz,l,H,across,s,style);
+        else {
+          for(const t of [-1,1]){
+            const u=t*(l+5.2)/4;
+            edge(xx+(across?u:0),zz+(across?0:u),(l-5.2)/2,H,across,s,style);
+          }
+          slab(xx,(H+4.9)/2,zz,across?5.2:1,H-4.9,across?1:5.2,0xffffff,granite);
+          slab(xx,5.02,zz,across?5.65:1.21,.24,across?1.21:5.65,gold);
+          shape(ball,xx,5.91,zz,1.37,1.37,1.37,gold);
+        }
+        const u=x+s*(w/2-3.3),v=z+(across?-1:1)*(d/2-3.3);
+        wall(u,v,1.72,1.72,H);shape(tube,u,H/2,v,1.6,H,1.6,0xffd996,0,art);
+        for(const y of [.28,.65,H-1.14,H-.75,H-.33])shape(tube,u,y,v,y===.28||y>H-.45?2.34:1.94,.38,1.94,y===.65||y===H-.75?lapis:0xb57632);
+      }
+      if(sealRooms.includes(i)){
+        const k=sealRooms.indexOf(i),cx=x+(k===1?3.6:-3.6);
+        wall(cx,z,1.81,1.81,2.7);slab(cx,.64,z,1.8,1.22,1.8,0xffffff,granite);
+        slab(cx,1.28,z,1.97,.14,1.97,gold);shape(tube,cx,1.71,z,.81,.78,.81,lapis);
+        shape(ball,cx,2.21,z,.87,.9,.87,gold);
+        if(k!==1)for(const s of [-1,1])shape(pine,cx+s*.23,2.64,z,.27,k===2?.72:.31,.26,ink);
+        for(const s of [-1,1])shape(ball,cx+s*.16,2.28,z+.39,.13,.068,.11,ink);
+      }
+      if(i===1||i===3||i===5||i===8){
+        for(const s of [-1,1])for(let j=-1;j<=1;j++){
+          const bx=x+s*(w/2-1.52),bz=z+j*1.44+4,height=1.1+hash(i,j)*.67;
+          wall(bx,bz,1.06,1.06,height);
+          shape(ball,bx,.48*height,bz,1.1,height,1.1,j?0xc07b44:lapis,0,granite);
+          shape(tube,bx,height*.93,bz,.57,.38,.57,lapis);
+          shape(tube,bx,height*.93+.17,bz,.68,.1,.68,gold);
+        }
+      }
+    }
+    // Northern approach to the granite burial shrine. The figure faces the last doorway.
+    wall(0,0,3.8,3.15,5.8);
+    slab(0,.32,0,4.12,.61,3.33,0xffffff,granite);
+    slab(0,.73,0,3.52,.22,2.7,gold);
+    slab(0,3.16,.71,3.32,4.7,.67,0xffffff,granite);
+    slab(0,3.14,.34,2.86,4.47,.12,0x111322);
+    for(const s of [-1,1]){
+      slab(s*1.51,3.16,0,.31,4.64,1.94,0xffffff,granite);
+      slab(s*1.5,3.16,-.99,.18,4.7,.12,gold);
+      torch(2.42*s,-1.13);
+    }
+    slab(0,5.51,0,3.38,.22,2,gold);
+    for(let j=0;j<34;j++){
+      const w=.81+.73*smooth(2,27,j)-.6*smooth(29,33,j);
+      shape(tube,0,.9+j*.093,-.31,w,.113,.87,[0xedce9c,0xb28d5b,0xdcb583,0xffdfb2][j%4],sin(j)*.055);
+    }
+    for(const s of [-1,1]){
+      shape(tube,s*.27,3.09,-.83,.28,1.25,.27,0xf0c68d,-s*.93);
+      shape(tube,s*.39,3.01,-.83,.3,.19,.31,gold,-s*.93);
+      for(let j=0;j<10;j++)slab(s*(.61-.019*j),3.63+j*.114,-.35,.47,.116,.71,j%2?lapis:gold);
+    }
+    for(let j=0;j<5;j++)shape(tube,0,3.46+j*.082,-.35,1.25+j*.08,.083,1.02,j%2?lapis:gold);
+    shape(ball,0,4.32,-.52,1.07,1.37,1.08,0xf8b549);
+    for(const s of [-1,1]){
+      shape(ball,s*.205,4.42,-1,.29,.074,.086,ink,s*.12);
+      shape(ball,s*.21,4.52,-.987,.31,.04,.09,lapis,s*.12);
+    }
+    shape(ball,0,4.27,-1.047,.119,.31,.15,0xca7627);
+    shape(ball,0,4.09,-1.029,.24,.052,.074,ink);
+    shape(tube,0,3.81,-1.01,.18,.46,.18,lapis);
+    shape(ball,0,4.94,-.79,.25,.37,.25,0x17bfbf);
+    for(let j=0;j<14;j++)for(const s of [-1,1])
+      slab(s*(.62+j*.52),5.8+.08*j,10.32,.45,1.8-.083*j,.27,j%3?gold:lapis,beacon,0,s*.22);
+    shape(ball,0,5.87,10.26,1.23,1.23,.53,gold);
   }
   const rotors=[];
   function buildBackroads(){
@@ -6597,7 +6805,7 @@ function makeRegion(T, renderer, options, setOption, leave) {
     if(x>=177&&x<=207&&abs(abs(z)-3000)<480)return 8+deckWC(x,z);
     if (x>=-1281 && x<=1521 && abs(z)>=231 && abs(z)<=1689) return cityFloor(x,z);
     if (canopyMud(x, z)) return trailY(x - trailX(z), z);
-    const baseY=abs(z) < 245 && bridges.some((b) => abs(x - b) < 13) ? 8 : ground(x, z);
+    const baseY=abs(z) < 245 && bridges.some((b) => abs(x - b) < 13) ? 8 : roadSurface(x, z);
     return ridge?.floorAt(x,z,baseY) ?? baseY;
   }
   const terrainMat = paint(
@@ -6607,6 +6815,9 @@ function makeRegion(T, renderer, options, setOption, leave) {
  vec3 N=inverseTransformDirection(normal,viewMatrix);
  float stone=smoothstep(.15,.6,1.-N.y);
  float snow=smoothstep(1310.,1820.,wp.y+N.y*145.-stone*420.);
+ float basin=regional*smoothstep(3370.,4200.,wp.x)*(1.-smoothstep(4760.,5210.,wp.x))*(1.-smoothstep(485.,720.,abs(wp.z+229.)));
+ float driftIce=smoothstep(1390.,1700.,wp.y+175.*N.y+96.*sin(.026*wp.z+.019*wp.x)-stone*196.);
+ snow=max(snow,basin*driftIce);
  float greenBelt=regional*smoothstep(1620.,2400.,wp.x)*(1.-smoothstep(4480.,5500.,wp.x))*smoothstep(580.,1150.,-wp.z)*(1.-smoothstep(4200.,5200.,-wp.z));
  snow=max(snow,winter*smoothstep(.5,.92,N.y)*(1.-greenBelt)); snow*=1.-dryAir; vec2 pixel=fwidth(wp.xz);
  float span=max(pixel.x,pixel.y);
@@ -6683,6 +6894,7 @@ function makeRegion(T, renderer, options, setOption, leave) {
     float xd=abs(wp.x-column-82.*sin(wp.z*.0031+column*.001)-25.*sin(wp.z*.0067)-8.*cos(wp.z*.014));
     float zd=(wp.x<1440.&&row!=4320.)?999.:abs(wp.z-base-smoothstep(0.,720.,u)*(72.*sin(u*.0034+base*.002)+25.*sin(u*.0082)+8.*sin(u*.016)));
     float edge=min(xd,zd);
+    if(wp.x>2140.&&wp.x<2480.&&wp.z> -400.&&wp.z<48.&&wp.y<7.9+214.*smoothstep(1640.,3190.,wp.x))edge=99.;
     if(wp.x>=4798.&&wp.x<5650.&&wp.z>4048.&&wp.z<4510.){
       float s=clamp((wp.x-4832.)/800.,0.,1.);
       float route=4096.+22.*sin(6.2831853*s)*sin(3.14159265*s);
@@ -9831,7 +10043,7 @@ function city() {
     vy -= 14 * dt;
     pos.y += vy * dt;
     let floorY = surface(pos.x, pos.z) + 0.15;
-    if(!port&&!net&&pos.x>1536&&pos.x<2150)floorY=max(floorY,waterLevel(pos.x,pos.z)-.84);
+    if(!port&&!net&&pos.x>1536&&pos.x<4800)floorY=max(floorY,waterLevel(pos.x,pos.z)-.84);
     if(!port&&!net&&cropWC(pos.x,pos.z))floorY=max(floorY,plotWC.top+.15);
     grounded = pos.y <= floorY;
     if (grounded) {
@@ -12804,7 +13016,7 @@ function city() {
     const across=t.pivot.position.x*cos(b),along=-t.pivot.position.z*cos(p)-t.pivot.position.x*sin(b)*sin(p);
     const X=pos.x+across*cx+along*cz,Z=pos.z+across*cz-along*cx;
     let H=surface(X,Z);
-    if(X>1536&&X<2150)H=max(H,waterLevel(X,Z)-.94);
+    if(X>1536&&X<4800)H=max(H,waterLevel(X,Z)-.94);
     // A wheel overhanging a bridge rail mustn't pull the car into the water.
     if(H<-.1)H=max(H,-.94,pos.y-1.1);
     const ripple=rough*((noise(X*.61,Z*.61)-.5)*1.1+(noise(X*.19,Z*.19)-.5)*1.65);
@@ -12997,8 +13209,8 @@ function city() {
     let stopX=false,stopZ=false;
     function clear(x,z,a=yaw){
       const y=surface(x,z),from=surface(pos.x,pos.z);
-      const water=x>1536&&x<2150?waterLevel(x,z):0;
-      if(!Number.isFinite(y)||y<water-.82&&y-water<from-(pos.x>1536&&pos.x<2150?waterLevel(pos.x,pos.z):0)-.000001||abs(y-from)>.62)return false;
+      const water=x>1536&&x<4800?waterLevel(x,z):0;
+      if(!Number.isFinite(y)||y<water-.82&&y-water<from-(pos.x>1536&&pos.x<4800?waterLevel(pos.x,pos.z):0)-.000001||abs(y-from)>.62)return false;
       if(trek&&mountain.closed(x,z,true,trek.ropes||0))return false;
       if(!duty&&pos.y<11.2&&shuttleHull(x,z,radius))return false;
       if(job?.active&&job.stage===0&&job.id==="log"){
@@ -13076,7 +13288,7 @@ function city() {
   function shallows(c,dt,gas){
     const s=escapeTrack,a=c.l*.36,dx=sin(yaw)*a,dz=-cos(yaw)*a;
     const h=surface(pos.x,pos.z),front=surface(pos.x+dx,pos.z+dz),rear=surface(pos.x-dx,pos.z-dz);
-    const water=pos.x>1532&&pos.x<2155?waterLevel(pos.x,pos.z):0;
+    const water=pos.x>1532&&pos.x<4800?waterLevel(pos.x,pos.z):0;
     const depth=water-min(h,front,rear);
     if(!s.wet&&depth>.035&&h<water+1.25){
       s.wet=1;s.entry=front<rear?1:rear<front?-1:Math.sign(speed)||gas||1;
@@ -15376,8 +15588,8 @@ function city() {
   function streamChart(c,dx,dy,scale){
     c.save();c.lineJoin=c.lineCap="round";
     c.beginPath();
-    for(let x=-1824;x<=2112;x+=12)c.lineTo(dx(x),dy(river(x)+channelWidth(x)));
-    for(let x=2112;x>=-1824;x-=12)c.lineTo(dx(x),dy(river(x)-channelWidth(x)));
+    for(let x=-1824;x<=4680;x+=12)c.lineTo(dx(x),dy(river(x)+channelWidth(x)));
+    for(let x=4680;x>=-1824;x-=12)c.lineTo(dx(x),dy(river(x)-channelWidth(x)));
     c.closePath();c.fillStyle="#19577a";c.fill();
     c.lineWidth=.85;c.strokeStyle="#5eb0bb";c.stroke();
     // Feather the estuary into the open sea.
@@ -15385,7 +15597,7 @@ function city() {
     c.fillStyle="#174766";c.fill();
     if(scale>.087){
       c.lineWidth=1.3;c.strokeStyle="#8be8f5";c.beginPath();
-      for(let x=-1650;x<2100;x+=max(140,88/scale)){
+      for(let x=-1650;x<4230;x+=max(140,88/scale)){
         const y=dy(river(x)),u=dx(x);
         c.moveTo(u+4,y-3);c.lineTo(u-2,y);c.lineTo(u+4,y+3);c.moveTo(u-2,y);c.lineTo(u+11,y);
       }
@@ -15395,7 +15607,7 @@ function city() {
   }
   function mapStops(){
     return [...placesWC.map(([x,z,name,,color],i)=>({x,z,name,color,icon:['⚒','☕','⌂','✈','✈','☕','⚒'][i]})),
-      {x:2058,z:river(2058)+111,name:'Crystal Spring',icon:'≈',color:'#86ddff'},
+      {x:4416,z:river(4416)+258,name:'Crystal Glacier',icon:'≈',color:'#86ddff'},
       {x:2900,z:fernZ,name:'Fernwood trail',icon:'♧',color:'#a4f3af'},
       {x:931,z:4177,name:'Glass Falls',icon:'≈',color:'#96eaff'},
       ...backroads.map(a=>({x:a.x+16,z:a.gate,name:a.name+' fuel',color:'#ffb55a',icon:'F'}))];
@@ -15411,10 +15623,19 @@ function city() {
         c.beginPath();c.moveTo(0,0);c.lineTo(-r,-r);c.lineTo(r,-r);c.closePath();c.fill();c.restore();
       }
     }
+    c.fillStyle='#56321e';c.fillRect(-54,126,22,54);
+    c.fillStyle='#f9d18b';c.fillRect(-51,130,16,34);c.fillRect(-51,164,5,13);c.fillRect(-40,164,5,13);
     c.lineWidth=max(2/scale,4);c.strokeStyle='#ffe399';c.setLineDash([5,6]);
-    c.beginPath();c.moveTo(0,163);c.lineTo(0,86);c.stroke();
-    c.setLineDash([]);c.fillStyle='#29232a';c.fillRect(-10,72,20,23);
-    c.fillStyle='#fff0bf';c.fillRect(-3,95,6,20);
+    c.beginPath();c.moveTo(0,163);c.lineTo(0,115);c.stroke();c.setLineDash([]);
+    c.beginPath();for(const [x,z] of halls)c.lineTo(x,z);
+    c.strokeStyle='#251721';c.lineWidth=max(5/scale,6);c.stroke();
+    c.fillStyle='#251721';for(const [x,z,w,h] of halls)c.fillRect(x-w/2,z-h/2,w,h);
+    c.strokeStyle='#ffce76';c.lineWidth=max(1.6/scale,1.5);c.stroke();
+    for(let i=1;i<halls.length;i++){
+      const [x,z]=halls[i];
+      c.fillStyle=i===9?'#faffde':sealRooms.includes(i)?'#62f9dd':'#ffce76';
+      c.beginPath();c.arc(x,z,max(i===9?4:2,1.6/scale),0,tau);c.fill();
+    }
     c.restore();
   }
   function openRoadMap(){
@@ -15471,13 +15692,14 @@ function city() {
        }else{ text(-240,-3560,'NORTHPOINT',10,'#ccdce4');text(390,3530,'SOL BAY',10,'#ccdce4')}
       if(scale>.075){
         text(-1110,-172,'CRYSTAL RIVER',11,'#8be8f5');
-        if(scale>.23)text(wonders[3].x,wonders[3].z+125,'▲  ROYAL CHAMBER',11,'#ffe0a6');
+        if(scale>.23)text(wonders[3].x,wonders[3].z+111,'▲  ENTRANCE',11,'#ffe0a6');
+        if(scale>.96)text(wonders[3].x-43,wonders[3].z+190,'SPHINX',11,'#ffe0a6');
       }
       const r=currentRoute();traceRoute(c,r,dx,dy,true);
       details.length=0;
       if(scale>.22)for(const e of exhibits){
         const u=dx(e.x),v=dy(e.z);
-        if(e.seal!=null&&scale<1.5||u<0||u>W||v<0||v>H)continue;
+        if((e.seal!=null||e.id==='pharaoh'||e.id==='sphinx')&&scale<1.5||u<0||u>W||v<0||v>H)continue;
         const done=wallet.sites?.includes(e.seal==null?'relic-'+e.id:e.id);
         c.fillStyle=done?'#66ffdc':'#ffcb58';c.strokeStyle='#162530';c.lineWidth=1.6;
         c.beginPath();c.moveTo(u,v-6);c.lineTo(u+5,v);c.lineTo(u,v+6);c.lineTo(u-5,v);c.closePath();c.fill();c.stroke();
@@ -16385,8 +16607,14 @@ function city() {
     if(mode==="walk"&&ridge.enabled()&&!ridge.onLine&&!ridge.riding&&!ridge.gliding)html+=" <b>X</b> "+(ridge.seated?"Stand up":fernSeat()?"Sit on bench":"Sit");
     const e=exhibitAt(),pyramid=wonders[3];
     if(e)html=hint("interact",e.seal==null?"Inspect "+e.label:"Read "+e.label+" seal")+" · "+relicCount()+" / 10 discoveries";
-    else if(abs(pos.x-pyramid.x)<38&&abs(pos.z-pyramid.z-115)<63&&mode!=="air")
-      html=mode==="drive"?hint("interact","Park and enter the pyramid on foot"):pos.z>pyramid.z+96?"Follow the torches · Find the three seals":"Royal chamber · "+sealCount()+" / 3 seals · Approach each guardian";
+    else if(abs(pos.x-pyramid.x)<110&&pos.z>pyramid.z-107&&pos.z<pyramid.z+180&&mode!=="air"){
+      const x=pos.x-pyramid.x,z=pos.z-pyramid.z;
+      const room=halls.find(([u,v,w,d])=>abs(x-u)<w/2&&abs(z-v)<d/2);
+      if(mode==="drive")html=hint("interact","Park and enter the pyramid on foot");
+      else if(z>115)html="Sphinx stela between the paws · Enter through the sun gate";
+      else if(room===halls[9])html="King’s Chamber · Approach the mummy · Retrace the arrows to exit";
+      else html=(room?room[4]:"Grand Gallery")+" · "+sealCount()+" / 3 seals · Follow the gold arrows";
+    }
     else if(mode==="walk"&&destinations.some(a=>a.icon!=="sand"&&hypot(a.x-pos.x,a.gate-pos.z)<25))html="Find the glowing exhibit at the turnout · "+relicCount()+" / 10 discoveries";
     strip.hidden = !html;
     if (lastStrip !== html) {

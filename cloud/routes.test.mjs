@@ -115,7 +115,7 @@ test('Both approaches to every new turnout stay driveable on the rendered terrai
       if(!(k in m))m[k]=Math.fround(lattice(k%721-360,Math.floor(k/721)-360))
       return m[k]
     }})
-    ;({ground})`)
+    ;({ground:roadSurface})`)
  for(const a of backroads){
    const points=atlas.directions(a.x,a.gate)(726,1375)
    for(const [i,b] of points.entries()){
@@ -125,7 +125,7 @@ test('Both approaches to every new turnout stay driveable on the rendered terrai
      for(let j=1;j<=n;j++){
        const dx=(b.x-p.x)/n,dz=(b.z-p.z)/n
        const h=ground(p.x+dx*j,p.z+dz*j)
-       assert.ok(h>0&&Math.abs(h-prev)<.31*Math.hypot(dx,dz),a.name)
+       assert.ok(h>0&&Math.abs(h-prev)<.31*Math.hypot(dx,dz),a.name+" at "+[p.x+dx*j,p.z+dz*j,h,prev])
        prev=h
      }
    }
@@ -241,24 +241,38 @@ test('A second car on a bridge blocks the saved reverse path only while it occup
  assert.ok(pos.z>12)
  assert.equal(pos.x,720)
 })
-test('Crystal Run stays submerged all the way from the spring to open sea',()=>{
+test('Crystal Run stays open from the glacier to the sea at both terrain resolutions',()=>{
  const ascent=html.match(/<script>([^]*?)<\/script>/g).find(s=>s.includes('globalThis.Ascent =')).slice(8,-9)
- const {ground,river,head}=runInNewContext(ascent+part('  const { sin, cos','    V = (')+'stub=null;'+
+ const {ground,river,head,passX,passDeck,reseed}=runInNewContext(ascent+part('  const { sin, cos','    V = (')+'stub=null;'+
   part('  function hash(x, z)','  const limestone=')+part('  function elevation(x, z)','  function rangeGround')+`
     let noiseSeed=345
     const terrainY=new Proxy({}, {get(m,k){
       if(!(k in m))m[k]=Math.fround(lattice(k%721-360,Math.floor(k/721)-360))
       return m[k]
     }})
-    ;({ground,river,head:springHeight})`)
- let y0=140
- for(let x=2080;x>=-2750;x--){
-   const z=river(x),bed=ground(x,z),level=head(x)
-   assert.ok(level>=0&&level<=y0,'uphill flow at '+x)
-   assert.ok(bed<level, 'channel blocked at '+x+' ('+bed+' m vs '+level+' m)')
-   y0=level
+    ;({ground,river,head:springHeight,passX,passDeck,reseed(n){noiseSeed=n;for(const k in terrainY)delete terrainY[k]}})`)
+ for(const seed of [345,1,1777]){
+   reseed(seed)
+   assert.ok(head(4416)>1500)
+   let y0=Infinity
+   for(let x=4640;x>=-2750;x--){
+     const z=river(x),bed=ground(x,z),level=head(x)
+     assert.ok(level>=0&&level<=y0,'uphill flow at '+x)
+     const u=Math.floor(x/96)*96,v=Math.floor(z/96)*96,fx=(x-u)/96,fz=(z-v)/96
+     const A=ground(u,v),B=ground(u+96,v),C=ground(u,v+96),D=ground(u+96,v+96)
+     const low=fx+fz<=1?A+(B-A)*fx+(C-A)*fz:D+(C-D)*(1-fx)+(B-D)*(1-fz)
+     assert.ok(low<level,'far river blocked at '+x+' ('+low+' vs '+level+')')
+     assert.ok(bed<level, 'channel blocked at '+x+' ('+bed+' m vs '+level+' m)')
+     y0=level
+   }
+   assert.equal(y0,0)
+   for(let z=-432;z<=80;z++){
+     const x=passX(z,2304)
+     assert.ok(passDeck(x,z)>head(x)+21,'deck too low at '+z)
+     assert.ok(passDeck(x,z)>=ground(x,z)-.02,'road buried at '+z)
+     if(z===-432||z===80)assert.ok(passDeck(x,z)-ground(x,z)<.6,'uneven joint at '+z)
+   }
  }
- assert.equal(y0,0)
 })
 test('High speeds never issue traffic tickets or deduct credits',()=>{
  const dispatch=runInNewContext(html.match(/<script>([^]*?)<\/script>/g)[6].slice(8,-9)+';Dispatch')
@@ -309,20 +323,28 @@ test('Each seal pays once and only the complete set awards the chamber bonus',()
  assert.equal(done(),1)
  assert.equal(wallet.xp,480)
 })
-test('The pyramid doorway, gallery and tomb aisle are walkable with solid walls',()=>{
- const test=runInNewContext(part('  const { sin, cos','    V = (')+'stub=null;'+
+test('The winding Giza route, stela and shrine are accessible with solid walls',()=>{
+ const {hit,halls}=runInNewContext(part('  const { sin, cos','    V = (')+'stub=null;'+
    part('  function solid(','  let noiseSeed =')+
-   part('  function royalChamber','  const rotors=')+`
+   part('  const halls=[','  const rotors=')+`
     const colliders=new Map(),mode="walk",noop=()=>{},flat=1,beacon=2,cube=3,limestone=4,ball=5,tube=6,quad=7,pine=8,
-      hash=()=>.45,canvasTex=noop,Basic=function(){},batch=noop
+      hash=()=>.45,canvasTex=noop,Basic=function(){},batch=(...a)=>{if(!a.slice(3).every(Number.isFinite))throw Error('Invalid instance')}
     royalChamber({x:6630,z:-1480,level:490})
-    ;((x,z)=>!!blocked(6630+x,490.2,z-1480,.38,1.68))`)
- for(let z=123;z>=79;z-=.2)assert.equal(test(0,z),false)
- for(const side of [-1,1]){
-   assert.equal(test(side*3,110),true)
-   assert.equal(test(side*4,81),false)
-   assert.equal(test(side*4,77),true)
-   assert.equal(test(side*11,80),true)
+    ;({halls,hit:(x,z)=>!!blocked(6630+x,490.2,z-1480,.38,1.68)})`)
+ assert.equal(halls.length,10)
+ let px=0,pz=161
+ for(const [x,z] of halls){
+   const n=Math.ceil(Math.hypot(x-px,z-pz)*5)
+   for(let i=0;i<n;i++){
+     const X=px+(x-px)*i/n,Z=pz+(z-pz)*i/n
+     if(Math.abs(X)+Math.abs(Z)<2.5)continue
+     assert.ok(!hit(X,Z),'blocked at '+X+','+Z)
+   }
+   px=x;pz=z
  }
- assert.equal(test(0,71),true)
+ assert.ok(hit(0,0)&&hit(3,110)&&hit(-3,110)&&hit(0,68))
+ assert.ok(hit(-43,175)&&!hit(-43,181)&&!hit(0,-3))
+ for(const [x,z] of [[-69.6,81],[65.6,-61],[-33.6,41]]){
+   assert.ok(hit(x,z)&&!hit(x,z+2))
+ }
 })
