@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
-const html=readFileSync(new URL('../flight/World-Chaos-3D (2).html',import.meta.url),'utf8')
+const html=readFileSync(new URL('../flight/World-Chaos-3D-Terminal.html',import.meta.url),'utf8')
 const region=html.match(/<script>([^]*?)<\/script>/g).find(s=>s.includes('function makeRegion('))
 function part(a,b){
  const start=region.indexOf(a),end=region.indexOf(b,start+1)
@@ -187,4 +187,57 @@ test('Starting with the nose already in the river still allows a full exit in re
  for(let i=0;i<400;i++)car.step(-1)
  assert.equal(car.escapeTrack.wet,0)
  assert.ok(car.pos.z>510)
+})
+test('Master keeps oriented buildings and lets pedestrians walk past trees',()=>{
+ const {solid,check}=runInNewContext(part('  const { sin, cos','    V = (')+'stub=null;'+
+  part('  function solid(','  let noiseSeed =')+`
+    const colliders=new Map(),reserve=()=>false
+    let mode='walk'
+    ;({solid,check:(x,z,kind)=>{mode=kind;return !!blocked(x,8,z,.38,1.8)}})`)
+ solid(0,50,18,2,15,0,Math.PI/2)
+ assert.equal(check(0,57,'walk'),true)
+ assert.equal(check(6,50,'drive'),false)
+ solid(10,50,1,1,15,0,0,true)
+ assert.equal(check(10,50,'walk'),false)
+ assert.equal(check(10,50,'drive'),true)
+})
+test('Cars respect aircraft, terminal and cross traffic during collision substeps',()=>{
+ const {hit}=runInNewContext(part('  const { sin, cos','    V = (')+'stub=null;'+
+  part('  function driveObstacleWC','  function constrainBridge')+`
+    const net=null,port=null,pos={y:8},streetY=()=>8
+    const airportRig={root:{visible:true,position:{z:3400}},jet:{position:{x:0,y:1,z:4}}}
+    const traffic=[{x:480,z:770,hl:2.4,hw:1,across:true}]
+    ;({hit:(x,z)=>driveObstacleWC(x,z,1,1.6)})`)
+ assert.equal(hit(145,3000),true)
+ assert.equal(hit(192,-3000),false)
+ assert.equal(hit(1,3406),true)
+ assert.equal(hit(482,770),true)
+ assert.equal(hit(482,775),false)
+})
+test('A second car on a bridge blocks the saved reverse path only while it occupies the lane',()=>{
+ const {pos,traffic,step}=runInNewContext(part('  const { sin, cos','    V = (')+'stub=null;'+
+  part('  const bridges =','  let ridge;')+part('  function driveObstacleWC','  function drive(dt)')+`
+    const net=null,port=null,airportRig=null,streetY=()=>8
+    const surface=streetY,shuttleHull=()=>false,blocked=()=>false
+    const traffic=[{x:720,z:0,hw:1,hl:2.6,across:false}]
+    let yaw=0,speed=0,trek=null,duty=null,job=null
+    const chassis={omega:0},c={l:4.8,w:2,h:1.5},pos={x:720,y:8,z:16}
+    const vel={x:0,z:0,set(x,y,z){Object.assign(this,{x,z})}}
+    function step(gas,n){
+      for(let i=0;i<n;i++){
+        speed+=gas*12/120
+        vel.set(0,0,-speed)
+        carTravel(1/120,c,yaw,gas,driveObstacleWC)
+      }
+    }
+    ;({pos,traffic,step})`)
+ step(1,300)
+ assert.ok(pos.z>=5&&pos.z<5.2)
+ traffic.push({x:720,z:10.95,hw:1,hl:2.6,across:false})
+ step(-1,190)
+ assert.ok(pos.z>5.4&&pos.z<=5.95)
+ traffic.pop()
+ step(-1,180)
+ assert.ok(pos.z>12)
+ assert.equal(pos.x,720)
 })
