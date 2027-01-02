@@ -5435,7 +5435,7 @@ function makeRegion(T, renderer, options, setOption, leave) {
           );
       }
       shader.fragmentShader =
-        "varying vec3 wp; uniform vec3 sunDir; uniform float daylight,winter,dryAir;uniform sampler2D microMap,reliefMap;uniform vec3 reliefCenter;\n" +
+        "varying vec3 wp; uniform vec3 sunDir; uniform float daylight,winter,dryAir,rain;uniform sampler2D microMap,reliefMap;uniform vec3 reliefCenter;\n" +
         "uniform float regional; uniform vec3 beam,beamDir;\n" +
         mirrorGL +
         decl +
@@ -5890,6 +5890,8 @@ function makeRegion(T, renderer, options, setOption, leave) {
       float tread=1.-smoothstep(.25,.62,abs(gap-1.));
       vec3 dirt=${warm?'vec3(.59,.293,.122)':a.icon==='dome'?'vec3(.25,.275,.315)':'vec3(.315,.21,.125)'};
       float noiseRoad=.48+loam.g*.57+.29*fleck+.24*strata.b;
+      float poolWet=smoothstep(.01,.55,rain)*smoothstep(.44,.9,sin(.147*wp.x)+.42*cos(.419*wp.x)+(loam.r-.5)*.93-gap*.21+.39*tread+.31*cos(.72*wp.z+.49*wp.x));
+      dirt=mix(dirt,vec3(.103,.16,.19)+.16*pow(1.-abs(normalize(cameraPosition-wp).y),3.),poolWet);
       outgoingLight=mix(outgoingLight,dirt*(.13+.81*daylight)*noiseRoad*(1.-.29*tread*(1.-smoothstep(ll-37.,ll,tt))),coverage*smoothstep(5.5,7.1,tt));
     }`;
   }).join('\n');
@@ -6907,7 +6909,7 @@ function makeRegion(T, renderer, options, setOption, leave) {
       float tread=1.-smoothstep(.17,.55,abs(edge-1.04));
       vec2 roadUv=vec2(v,edge);
       vec3 grit=texture2D(microMap,roadUv*vec2(.035,.096)).rgb;
-      float pools=smoothstep(.32,.96,sin(v*.147)+.42*cos(v*.419)+loam.b*.34-edge*.11);
+      float pools=smoothstep(.01,.55,rain)*smoothstep(.32,.96,sin(v*.147)+.42*cos(v*.419)+(loam.b-.5)*.97-edge*.19+.34*tread+.27*sin(.82*wp.z+.57*wp.x));
       vec3 gravel=vec3(.238,.118,.051)*(.34+loam.b*.63+fleck*.25+grit.b*.41)*(1.-.41*tread)*(1.-.24*beam.y);
       gravel=mix(gravel,vec3(.17,.23,.26),pools*.62);
       gravel=mix(gravel,vec3(.7,.76,.8),snow*.64);
@@ -6921,6 +6923,8 @@ function makeRegion(T, renderer, options, setOption, leave) {
         vec3 stripes=vec3(.99,.56,.06)*yellow+vec3(.87,.87,.72)*max(shoulder,divider);
         tar+=stripes*crossroad*(1.-smoothstep(.09,.42,footprint))*(.71+.27*grit.r);
         tar=mix(tar,gravel,smoothstep(5.96,6.26,edge));
+        float unsealed=smoothstep(3180.,3220.,wp.x)*(1.-smoothstep(5460.,5500.,wp.x))*step(abs(z-4320.),150.)*step(zd,7.);
+        tar=mix(tar,gravel*(.84+.21*fleck),unsealed);
         outgoingLight=mix(outgoingLight,tar*(.11+daylight*.97),1.-smoothstep(6.31,6.96,edge));
       }else outgoingLight=mix(outgoingLight,gravel*(.36+.64*N.y)*daylight,1.-smoothstep(4.3,6.7,edge+loam.g-.5));
     }
@@ -7030,7 +7034,11 @@ function makeRegion(T, renderer, options, setOption, leave) {
   function jungle(x, z) {
     return z > 1680 && z < 4320 && abs(x - 960) < 280 && abs(x - trailX(z)) < 157;
   }
+  function ruralTrack(x,z){
+    return x>3200&&x<5480&&abs(abs(z)-4320)<150&&abs(z-passZ(x,Math.sign(z)*4320))<6.4;
+  }
   function dirt(x, z) {
+    if(ruralTrack(x,z))return .49;
     const a=spurAt(x,z);
     return a&&spurGap(a,x,z)<5.5?.37:canopyMud(x, z);
   }
@@ -7045,7 +7053,7 @@ function makeRegion(T, renderer, options, setOption, leave) {
   }
   function wetPatch(z, x = pos.x) {
     const u = canopyMud(x, z) ? z : abs(x - passX(z, 2304 + spacing * round((x - 2304) / spacing))) < 7 ? z : x;
-    return max(ford(x, z), smooth(0.31, 0.85, sin(0.147 * u) + 0.42 * cos(0.419 * u)), (wx.wetness ?? 0) * 0.73);
+    return smooth(.01,.55,U.rain.value)*max(ford(x,z),smooth(.31,.85,sin(.147*u)+.42*cos(.419*u)));
   }
   function trailY(d, z) {
     const crown = 0.162 + 0.041 * sin(z * 0.53) + 0.033 * cos(0.91 * z + d * 0.64) + 0.014 * sin(z * 2.52);
@@ -7076,7 +7084,7 @@ function makeRegion(T, renderer, options, setOption, leave) {
     float canopy=smoothstep(.34,.7,texture2D(microMap,wp.xz*.016).b);
     float shine=pow(max(dot(R,sunDir),0.),72.)*1.76;
     float rut=tread*(.72+.28*step(.48,fract(wp.z*4.2+abs(band-1.)*1.7)));
-    float damp=max(rut*.48,pool);
+    float damp=max(rut*.48,pool)*smoothstep(.01,.55,rain);
     outgoingLight*=mix(.39,1.36,n.b)*(.67+grain*.5)*mix(.71,1.23,canopy)*(1.-.56*rut);
     outgoingLight*=.61+.59*texture2D(microMap,wp.xz*.031).b;
     outgoingLight+=daylight*damp*(vec3(.073,.113,.109)+pow(1.-max(0.,eye.y),3.)*vec3(.25,.36,.48)*canopy+vec3(shine));
@@ -7183,7 +7191,7 @@ function makeRegion(T, renderer, options, setOption, leave) {
       vec3 water=mix(vec3(.025,.105,.091),haze*.64,rim*.73)+vec3(glint*3.1+froth*.42);
       float alpha=(1.-smoothstep(3.55,4.95,bank+surf.b*.6))*(1.-smoothstep(100.,250.,distance(cameraPosition,P)));
       if(planeY>7.)water=mix(water,mirrored(P,N.xz*.12,water),.56);
-      gl_FragColor=vec4(daylight*water,alpha*(.73+rim*.24));
+      gl_FragColor=vec4(daylight*water,alpha*(.73+rim*.24)*smoothstep(.01,.55,rain));
       #include <colorspace_fragment>
     }`,
   });
@@ -7380,19 +7388,23 @@ function makeRegion(T, renderer, options, setOption, leave) {
       chunks.push({m:panel,x,z,range:710});
     }
     function cottage(x,z,i,floors=1){
-      const y=ground(x,z),h=3.45*floors;
-      block(timber,x,y-1,z,9.5,4.5,7);
+      const heights=[ground(x,z)];
+      for(const a of [-5,5])for(const b of [-4,4])heights.push(ground(x+a,z+b));
+      const y=max(...heights),bottom=min(...heights)-.32,h=3.45*floors;
+      block(timber,x,(bottom+y+.71)/2,z,9.5,y+.71-bottom,7);
+      const entry=hash(x,z)>.5?1:-1;
+      for(let k=0;k<4;k++)batch(cube,flat,0x806444,x,y+.61-.18*k,z+entry*(3.65+k*.34),2,.19,.4);
       block(plaster[i%5],x,y+h*.5+.71,z,9,h,6.7);
       batch(newRoof,flat,i%2?0x414454:0x943d2a,x,y+h+1.95,z,10.5,2.78,8.3);
       block(0x613932,x+2.7,y+h+2.37,z-.8,.79,2.73,.78);
       for(const s of [-1,1]){
-        block(timber,x,y+1.77,z+3.42*s,1.18,2.2,.14);
+        if(s===entry)block([0x613932,0x2c514c,0x384459][i%3],x,y+1.77,z+3.42*s,1.18,2.2,.14);
         block(0x432a20,x,y+3.22,z+3.96*s,9.3,.16,1.52);
         for(let j=-1;j<=1;j+=2){
           block(timber,x+j*4.18,y+1.8,z+4.5*s,.18,3,.18);
           for(let k=0;k<floors;k++){
             block(timber,x+j*2.66,y+2.3+k*3.42,z+3.46*s,1.75,1.67,.24);
-            for(let u of [-1,1])block(0xffc387,x+j*2.66+u*.38,y+2.3+k*3.42,z+3.6*s,.64,1.3,.044,beacon,950);
+            for(let u of [-1,1])block(hash(x+j,z+k)>.5?0xffc387:0x405565,x+j*2.66+u*.38,y+2.3+k*3.42,z+3.6*s,.64,1.3,.044,beacon,950);
             block(0x294556,x+j*4.54,y+2.21+k*3.42,z+1.47*s,.13,1.4,1.57);
           }
         }
@@ -8329,19 +8341,47 @@ function makeRegion(T, renderer, options, setOption, leave) {
     const X=x+side*(w/2+.16);
     const part=(c,dx,dy,dz,width,height,depth)=>block(c,X+dx*side,y+dy,z+dz,width,height,depth,flat,740);
     if(h<14){
+      const choice=floor(hash(x+4,z)*5),door=[0x713728,0x204655,0x662831,0x374538,0x976535][choice];
+      const rise=y-cityFloor(X,z),steps=max(1,Math.ceil(rise/.21));
+      for(let j=0;j<steps;j++)batch(cube,flat,0xa59b86,X+side*(.44+j*.34),y-rise*(j+.5)/steps,z,1.01,rise/steps+.12,choice<2?3.35:5.12,0,0,740);
+      part(trim,.54,2.67,0,choice%2?2.6:1.6,.22,choice%2?6:3.6);
       for(const sign of [-1,1]){
-        part(0x82472e,.32,1.2,sign*1.18,.14,2.4,2.25);
-        for(let k=0;k<5;k++)part(dark,.41,1.27,sign*(.22+.46*k),.055,2.19,.043);
+        const span=choice<2?.68:1.12;
+        part(door,.32,1.2,sign*(span+.02),.14,2.4,span*2);
+        if(choice===1||choice===3){
+          part(0x395363,.41,1.65,sign*span,.06,.98,span*1.65);
+          part(trim,.46,1.62,sign*span,.055,.07,span*1.7);
+        }else if(choice===4){
+          for(let k=0;k<6;k++)part(dark,.41,.26+k*.38,sign*span,.06,.043,span*2);
+        }else for(let k=0;k<4;k++)part(dark,.41,1.27,sign*span*(.23+.49*k),.055,2.19,.043);
+        if(choice%2||sign>0)batch(cube,beacon,choice%2?0xffc079:0xfbf0db,X+.43*side,y+2.03,z+sign*(2*span+.42),.22,.33,.21,0,0,740);
         part(0xf1bd6d,.45,1.15,sign*.23,.11,.38,.07);
-        for(const level of [1.68,4.66]){
+        for(const level of [1.68,4.82]){
           const u=sign*d*.245;
           part(trim,.05,level,u,.31,1.94,3.8);
-          part(style===1?0xe6b879:0x385869,.23,level,u,.1,1.7,3.55);
+          const lit=hash(x+u,z+level)>.56;
+          batch(cube,lit?beacon:flat,lit?(choice%2?0xffc572:0xffe4bc):0x385869,X+.23*side,y+level,z+u,.1,1.7,3.55,0,0,740);
           part(dark,.31,level,u,.08,1.72,.1);
           part(dark,.31,level+.21,u,.08,.08,3.59);
           part(trim,.26,level-1,u,.53,.12,4);
         }
       }
+      // Group windows by storey, with independent rooms lit on each elevation.
+      const rows=max(1,floor(h/3.15));
+      for(let k=0;k<rows;k++){
+        const level=1.64+k*3.18;
+        for(const face of [-1,1])for(let j=-1;j<=1;j++){
+          const u=x+j*w*.285,lit=hash(u+face*19,z+k)>.76;
+          batch(cube,flat,trim,u,y+level,z+face*(d*.5+.07),3.85,1.91,.21,0,0,1100);
+          batch(cube,lit?beacon:flat,lit?0xffcd88:0x324d60,u,y+level,z+face*(d*.5+.19),3.56,1.62,.06,0,0,1100);
+        }
+        for(const b of [-1,1]){
+          batch(cube,flat,0x354957,x-side*(w*.5+.05),y+level,z+b*d*.22,.17,1.62,3.8,0,0,1100);
+          if(k>=2)part(0x354957,.12,level,b*d*.245,.24,1.7,3.55);
+        }
+      }
+      if(hash(x,z+7)>.48)part(trim,.69,3.29,d*.24,2.16,.28,6.2);
+      trailBatch=false;return;
     }
     // Street-facing bays sit on a continuous plinth sunk into the hillside.
     part(dark,0,.96,0,.42,2.98,5.18);
@@ -8413,8 +8453,15 @@ function city() {
                       ? 14 + rand() * 50
                       : 6 + rand() * 8;
               let tint = pick([0xc8c8c1, 0xe3dacf, 0x7392a4, 0x61798a, 0x8b9297, 0xb39d8c]);
-              const base=streetY(Z);
-              batch(masonry,facade,tint,X,base+h/2-2,Z,w,h+4,d);
+              const high=max(cityFloor(X,Z-d*.5),cityFloor(X,Z+d*.5)),low=min(cityFloor(X,Z-d*.5),cityFloor(X,Z+d*.5));
+              const base=h<14?high+.04:cityFloor(X,Z);
+              if(h<14){
+                const variant=floor(hash(X,Z)*7);
+                tint=[0xe6b580,0x709683,0xb76149,0xe3daca,0x7ba0ba,0xd69c42,0x9484a3][variant];
+                batch(cube,flat,0x766559,X,(low+base)/2-.12,Z,w+.35,base-low+.25,d+.35);
+              }
+              const foundation=h<14?.2:4;
+              batch(masonry,h<14?flat:facade,tint,X,base+(h-foundation)/2,Z,w,h+foundation,d);
               modules(X,base,Z,w,h,d,across===1?(i%240?-1:1):(a?1:-1),abs(round(i/120)+round(j/120)+a+2*b)%3);
               solid(X, Z, w, d, base + h);
               cityPositions.push([X, Z, w, d]);
@@ -8424,10 +8471,14 @@ function city() {
                 block(0x555965, X, base + h * 1.18, Z, 1, h * 0.095, 1);
                 block(0xff4828, X, base + h * 1.23, Z, 1.8, 2, 1.8, beacon);
               } else if (h < 14) {
-                batch(
+                const roofColor=pick([0x724d3e,0x43505c,0x9c4e34]);
+                if(hash(X+8,Z)>.68){
+                  batch(cube,flat,roofColor,X,base+h+.32,Z,w+.85,.65,d+.85);
+                  batch(cube,flat,tint,X-w*.18,base+h+1.68,Z,w*.36,2.1,d*.38);
+                }else batch(
                   newRoof,
                   flat,
-                  pick([0x724d3e, 0x43505c, 0x9c4e34]),
+                  roofColor,
                   X,
                   base + h + 2,
                   Z,
@@ -11467,7 +11518,9 @@ function city() {
     m.frustumCulled = false;
     return m;
   }
-  const smoke = pool(quad, new Basic({ map: mist, transparent: true, depthWrite: false }), 180),
+  const wheelVapor = pool(quad,new Basic({map:mist,transparent:true,opacity:.27,depthWrite:false}),82),
+    wheelDrops=pool(leaf,new Basic({transparent:true,opacity:.77,depthWrite:false}),56),
+    smoke = pool(quad, new Basic({ map: mist, transparent: true, depthWrite: false }), 180),
     sparks = pool(leaf, glow(0xffffff), 130),
     rocks = pool(leaf, new Lambert({ flatShading: true }), 92),
     streak = pool(cube, glow(0xffffff), 54),
@@ -11477,7 +11530,7 @@ function city() {
     litter = pool(leaf, flat, 90),
     twigs = pool(tube, bark, 24),
     saplings = pool(quad, bough, 24),
-    pools = [smoke, sparks, rocks, streak, birds, mudSpray, valleyMist, litter, twigs, saplings];
+    pools = [wheelVapor,wheelDrops,smoke, sparks, rocks, streak, birds, mudSpray, valleyMist, litter, twigs, saplings];
   // Trail shrubs have a stable identity across streamed views and a finite recovery time.
   const brokenTwigs = new Map();
   function brushContact() {
@@ -11557,7 +11610,7 @@ function city() {
     const i = m.count++;
     temp.position.set(x, y, z);
     temp.scale.set(width, h, depth);
-    if (m === smoke || m === valleyMist) temp.quaternion.copy(camera.quaternion);
+    if (m === wheelVapor || m === smoke || m === valleyMist) temp.quaternion.copy(camera.quaternion);
     else temp.rotation.set(rx, ry, rz);
     temp.updateMatrix();
     m.setMatrixAt(i, temp.matrix);
@@ -11570,7 +11623,7 @@ function city() {
     if(!port&&!net&&car){
       if(carState().parts?.front>=3)for(let i=0;i<12;i++){
         const age=(elapsed*.48+i/12)%1,k=garage[carId].l*.35;
-        particle(smoke,car.position.x-sin(car.rotation.y)*k+age*sin(i)*.42,car.position.y+.65+age*2.8,car.position.z-cos(car.rotation.y)*k+.4*age*cos(i),.24+age,.35+age,1,0x767778);
+        particle(smoke,car.position.x-sin(car.rotation.y)*k+age*sin(i)*.42,car.position.y+.65+age*2.8+age*sin(i*3+t)*.23,car.position.z-cos(car.rotation.y)*k+.4*age*cos(i),.24+age*(1.25-age**5),.35+age*(1.25-age**5),1,i%2?0x555659:0x88898b);
       }
       if(crashWC&&elapsed>=crashWC.t&&elapsed-crashWC.t<.56){
         const a=elapsed-crashWC.t;
@@ -11675,24 +11728,23 @@ function city() {
         );
       }
     }
-    if (event === "Landslide" || event === "Earthquake") {
+    if (event === "Landslide") {
       for (let i = 0; i < 76; i++) {
         const u = (age * 0.084 + i * 0.236) % 1,
-          b = event === "Earthquake",
-          xx = b ? x + sin(i) * 271 : x - u * 710,
+          xx = x - u * 710,
           zz = z + cos(i * 49) * 144;
         const yy = ground(xx, zz),
-          w = b ? 2 + (i % 3) : 11 + (i % 14);
+          w = 11 + (i % 14);
         particle(
           rocks,
           xx,
-          yy + w * 0.38 + abs(sin(t * 3 + i)) * w * 0.42 * (b ? weather.blast : 1),
+          yy + w * 0.38 + abs(sin(t * 3 + i)) * w * 0.42,
           zz,
           w,
           w * 0.87,
           w * 0.81,
           0x80736a,
-          b ? i + weather.blast * sin(t * 6) : u * 24,
+          u * 24,
           0,
           i,
         );
@@ -11755,6 +11807,31 @@ function city() {
         const x=pos.x+sin(yaw)*d+cos(yaw)*s,z=pos.z-cos(yaw)*d+sin(yaw)*s;
         const h=surface(x,z);
         if(h>0)particle(litter,x,h+.12+u*.55,z,.08*w,.026*w,.135*w,weather.snowpack>.3?0xe6edfc:0xb8965c,t+i,yaw,t*4);
+      }
+    }
+    if(mode==="drive"&&!net&&!port&&!replay&&grounded){
+      const v=abs(speed),a=sin(yaw),b=cos(yaw),c=garage[carId],soil=dirt(pos.x,pos.z);
+      const spray=escapeTrack.wet||U.rain.value>.07;
+      const unpaved=soil>.1||(pos.x>1550&&roadGap(pos.x,pos.z)>7&&ascentGap(pos.x,pos.z)>8);
+      if(v>2&&(spray||unpaved||driftAmount>.15)){
+        const strength=min(1,v/18);
+        for(let i=0;i<48;i++){
+          const u=(t*(spray?1.92:.93)+hash(i,73))%1;
+          const side=(i%2?1:-1)*(c.w*.4+u*(.4+1.6*hash(i,941)));
+          const back=Math.sign(speed)*(c.l*.32+u*min(16,v*.51));
+          const x=pos.x+side*b-back*a,z=pos.z+side*a+back*b;
+          const y=max(surface(x,z),waterLevel(x,z))+.12;
+          const r=(.23+u*2.17)*strength*(1-u*u);
+          if(spray){
+            const q=(1-u)*(.026+.073*strength);
+            particle(wheelDrops,x,y+u*(1-u)*strength*(1+hash(i,31)*5),z,q,q*2,q,soil&&!escapeTrack.wet?0xb59771:0xd5f4ff,u*6,yaw);
+          }else particle(wheelVapor,x,y+u*(.47+hash(i,34)),z,r*1.4,r,1,unpaved?0xcfa475:0xcbd0d6);
+        }
+      }
+      if(carState().fuel>0&&carId!==3)for(let i=0;i<16;i++){
+        const u=(t*1.16+i/16)%1,back=c.l*.51+u*(.94+min(2.8,v*.17)),side=c.w*.29+sin(t*4+i)*u*.17;
+        const r=(.12+.71*u)*(1-u**3);
+        particle(wheelVapor,pos.x-a*back+b*side,pos.y+.31+u*u*.86+.14*u*cos(i+t),pos.z+b*back+a*side,r,r,1,0x989b9d);
       }
     }
     jungleSpray(t);
@@ -13327,7 +13404,7 @@ function city() {
       dt,
       speed,
       brake ? 0 : gas,
-      ford(pos.x, pos.z),
+      ford(pos.x, pos.z)*U.rain.value,
       mud,
       wet,
       carId === 2 || carId===6 || bike,
@@ -13340,7 +13417,7 @@ function city() {
     const crestRoad=ascentGap(pos.x,pos.z)<7.5;
     const onRoad=paved||crestRoad||mud>.2||roadGap(pos.x,pos.z)<7||
       (abs(abs(pos.z)-4320)<10&&pos.x>=240&&pos.x<=960);
-    const rough=paved?.003:crestRoad?.021:mud>.18?.03+.04*wet:onRoad?.012:.077;
+    const rough=paved?.003:crestRoad?.021:mud>.18?.03+.04*wet:onRoad?.012:.019;
     if(!dt||s.init||s.vehicle!==car||car.position.distanceTo(pos)>4){
       clearTrack();
       s.omega=0;
@@ -13358,24 +13435,24 @@ function city() {
     const contact=groundedGrip*grip*setup[5]*cosGrade;
     const climbing=grade*gas>0;
     // Low gears work in either direction on any hill. No route-specific power boost.
-    const lowGear=climbing?smooth(.045,.31,abs(grade))*(1-smooth(4,18,abs(speed))):0;
-    const ratio=1+lowGear*(.60+max(0,9-c.acc)*.27)+(paved&&gas>0?.24*smooth(3,14,speed):0);
+    const lowGear=climbing?smooth(.015,.32,abs(grade))*(1-.38*smooth(24,64,abs(speed))):0;
+    const ratio=1+lowGear*(1.12+max(0,9-c.acc)*.27)+(gas>0?.24*smooth(3,14,speed):0);
     const oppose=gas*speed<-.28;
     s.throttle=ease(s.throttle,brake||oppose?0:gas,gas?10:17,dt);
     s.pedal=ease(s.pedal,brake||oppose?1:0,brake?26:19,dt);
     if(!gas||brake||!state.fuel||gas*s.throttle<0)s.throttle=0;
-    const power=1/Math.sqrt(1+(abs(speed)/(c.max*(paved?.76:.33)))**2);
+    const power=1/Math.sqrt(1+(abs(speed)/(c.max*.76))**2);
     const driveRequest=(state.parts?.front>=3?.64:1)*s.throttle*c.acc*power*ratio*(1-state.damage*.74)*(gas<0?.84:torque);
-    const wheelLimit=(paved?12.7:11.4)*contact*(1+.045*lowGear);
+    const wheelLimit=(12.7+5.2*lowGear)*contact*(1+.045*lowGear);
     const tireForce=clamp(driveRequest*grip,-wheelLimit,wheelLimit);
     const gravity=grounded&&!escapeTrack.wet?-9.81*grade*cosGrade:0;
     const coast=gas||brake?0:setup[6]*smooth(.2,6,abs(speed))*(1+.48*smooth(.07,.38,abs(grade)));
-    const roadDrag=onRoad?.17+.35*mud+.10*Number(crestRoad):.66;
-    const drag=(.0013+.0026*Number(crestRoad)+.006*mud+.006*wet+.018*ford(pos.x,pos.z))*speed*speed+
-      groundedGrip*(roadDrag+coast+(onRoad?(crestRoad?.58*smooth(0,6,abs(speed)):0):abs(speed)*(bike?.19:.32)));
+    const roadDrag=.17+.18*mud;
+    const drag=(.0013+.0004*Number(crestRoad)+.0018*mud+.003*wet+.009*ford(pos.x,pos.z)*U.rain.value)*speed*speed+
+      groundedGrip*(roadDrag+coast);
     const brakes=sliding?3.9*contact:(brake||oppose?s.pedal*(paved?11.7:11.25)*contact:0);
     speed+=(tireForce+gravity)*dt;
-    const limit=speed<0?14:c.max*(paved?1.19:1);
+    const limit=speed<0?14:c.max*1.19;
     speed=Math.sign(speed)*max(0,min(abs(speed),limit)-dt*(drag+brakes));
     // Static brake hold on hills, with rollback on release. Avoid direction jitter at rest.
     if(grounded&&abs(speed)<.17&&(brake&&!sliding||!gas&&abs(grade)<.028))speed=0;
@@ -15680,8 +15757,8 @@ function city() {
         c.lineWidth=width;c.strokeStyle=['#9bb8c7b5','#e5eee8','#ffba65','#f4dfac'][kind];c.stroke();
       }
       function text(x,z,label,size=12,color='#f3faff'){
-        c.textAlign='center';c.textBaseline='middle';c.font='700 '+size+'px Space, sans-serif';
-        c.lineWidth=3.6;c.strokeStyle='#102330c7';c.strokeText(label,dx(x),dy(z));c.fillStyle=color;c.fillText(label,dx(x),dy(z));
+        c.textAlign='center';c.textBaseline='middle';c.font='900 '+(size+2)+'px Space, sans-serif';
+        c.lineWidth=4.8;c.strokeStyle='#061827ed';c.strokeText(label,dx(x),dy(z));c.fillStyle=color;c.fillText(label,dx(x),dy(z));
       }
       if((W>565||k>1.6)&&scale>.032){
         text(-2980,-1560,'A Z U R E   S E A',12,'#98cfe9');text(5180,2900,'S I L V E R P I N E',11,'#c1d3c4');
@@ -16474,7 +16551,7 @@ function city() {
         round(pos.y) +
         " m ASL" +
         (mode === "drive" ? " · " + round(100 * chassis.grade) + "% grade" : "");
-    if (mode !== "air" && ford(pos.x, pos.z) > 0.15) sub = "Creek crossing · Shallow water";
+    if (mode !== "air" && U.rain.value>.1 && ford(pos.x, pos.z) > 0.15) sub = "Creek crossing · Shallow water";
     if (mode !== "air" && prefs.weather === "Dynamic" && innerWidth > 710)
       sub += " · " + round(mix(wx.temperature??20,21+18*U.daylight.value,U.dryAir.value)) + "°C · " + (U.dryAir.value>.72?"Arid":wx.front);
     if (mode === "drive") {

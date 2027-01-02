@@ -348,3 +348,36 @@ test('The winding Giza route, stela and shrine are accessible with solid walls',
    assert.ok(hit(x,z)&&!hit(x,z+2))
  }
 })
+test('Dirt tracks stay dry until rain and stop pooling when it clears',()=>{
+ const sample=runInNewContext(part('  const { sin, cos','    V = (')+'stub=null;'+
+   part('  const spacing = 3840;','  function reserve(')+part('  function trailX','  function trailY')+`
+   const U={rain:{value:0}}
+   ;(rain=>{
+     U.rain.value=rain
+     let pools=0,soil=0
+     for(let x=3300;x<=5300;x+=5){
+       const z=passZ(x,4320)
+       soil+=Number(dirt(x,z)>0)
+       pools+=Number(wetPatch(z,x)>.5)
+     }
+     return [soil,pools,dirt(3600,passZ(3600,1200))]
+   })`)
+ assert.deepEqual([...sample(0)],[401,0,0])
+ const pools=sample(1)[1]
+ assert.ok(pools>20&&pools<390)
+ assert.equal(sample(0)[1],0)
+})
+test('Grass matches road acceleration, and climbing keeps extra torque at speed',()=>{
+ const step=runInNewContext(part('  const { sin, cos','    V = (')+'stub=null;'+`
+  ;((paved,incline)=>{
+    const s={grade:incline,load:1,throttle:1,pedal:0},state={fuel:1,damage:0},setup=[0,0,0,0,0,1,1],
+      c={max:76,acc:9},escapeTrack={},gas=1,brake=0,grounded=true,bike=false,locked=false,torque=1,grip=1,
+      steerAxis=0,wet=0,mud=0,crestRoad=false,onRoad=paved,dt=.02,ford=()=>0,pos={},U={rain:{value:0}}
+    let speed=28,driftAmount=0
+    `+part('    const grade=s.grade, cosGrade','    // Older saves can contain')+
+    part('    const sliding=!locked','    // Static brake hold')+`
+    return speed
+  })`)
+ assert.equal(step(true,0),step(false,0))
+ assert.ok(step(false,.3)>28)
+})
